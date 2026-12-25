@@ -17,3 +17,4 @@ Performant Sequential Order Numbers is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Activation creates the settings, the log table and the nightly log clean-up, on each site of a network; uninstall removes them unless "keep" is ticked, and never the numbers stored on orders.

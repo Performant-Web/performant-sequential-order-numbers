@@ -38,4 +38,7 @@ if ( ! Performant\SequentialOrderNumbers\Requirements::are_met( PHP_VERSION, get
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\SequentialOrderNumbers\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( Performant\SequentialOrderNumbers\Lifecycle::class, 'activate' ) );
+register_deactivation_hook( __FILE__, array( Performant\SequentialOrderNumbers\Lifecycle::class, 'deactivate' ) );
+
 add_action( 'plugins_loaded', array( Performant\SequentialOrderNumbers\Plugin::class, 'boot' ) );

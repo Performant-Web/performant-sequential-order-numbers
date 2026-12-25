@@ -298,7 +298,7 @@ Edge cases: a prefix with a trailing space or only digits; minimum digits 12 and
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-Install creates the options with the counter at 0, and schedules the nightly clean-up. Upgrade runs by `perfson_db_version`; no released version exists. **Deactivate** keeps all data and removes the nightly clean-up; orders reaching a numbering status while the plugin is off get no number and no catch-up is made (F3, F9). **Uninstall** removes the options, the log and the scheduled actions unless "keep" is ticked; it never removes the number and label stored on orders (Must never 8). The readme says that after uninstall orders show WooCommerce's own numbers again.
+Install creates the options with the counter at 0, and schedules the nightly clean-up. When the counter option is missing but orders already hold numbers (a reinstall after an uninstall without "keep"), install sets the counter to the highest `_perfson_number` stored on any order, HPOS and legacy storage, so no number is given twice (Must never 2). Upgrade runs by `perfson_db_version`; no released version exists. **Deactivate** keeps all data and removes the nightly clean-up; orders reaching a numbering status while the plugin is off get no number and no catch-up is made (F3, F9). **Uninstall** removes the options, the log and the scheduled actions unless "keep" is ticked; it never removes the number and label stored on orders (Must never 8). The readme says that after uninstall orders show WooCommerce's own numbers again.
 
 ## 15. Open questions
 
