@@ -39,6 +39,7 @@ final class Plugin {
 
 		Rest\Routes::init();
 		Log\EventLog::init();
+		Admin\SettingsScreen::init();
 
 		/**
 		 * Fires once the plugin has booted.
