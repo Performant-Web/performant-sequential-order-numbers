@@ -41,6 +41,7 @@ final class Plugin {
 		Log\EventLog::init();
 		Admin\SettingsScreen::init();
 		Assign\Triggers::init();
+		Assign\Retry::init();
 
 		/**
 		 * Fires once the plugin has booted.
