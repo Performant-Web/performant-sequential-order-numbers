@@ -31,6 +31,12 @@ final class Plugin {
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
+		// Installs or migrates a site that missed activation, or whose table failed (SPEC §14).
+		add_action( 'admin_init', array( Lifecycle::class, 'maybe_upgrade' ) );
+		// After WordPress creates the new site's own tables, at priority 10.
+		add_action( 'wp_initialize_site', array( Lifecycle::class, 'initialize_site' ), 100 );
+		add_action( 'wp_uninitialize_site', array( Lifecycle::class, 'uninitialize_site' ) );
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

@@ -185,7 +185,7 @@ How these were chosen: the competitors' names and the words in the pains above. 
 
 ## 9. Design
 
-**Components** (thin plugin, fat core: C1 bootstrap and HPOS declaration, C2 settings, C3 admin UI kit, C4 REST base, C5 job runner, C6 event log and C12 lifecycle come from the core and are not listed):
+**Components** (thin plugin, fat core: C1 bootstrap and HPOS declaration, C2 settings, C3 admin UI kit, C4 REST base, C5 job runner, C6 event log come from the core and are not listed; C12 lifecycle is the plugin's own `Lifecycle`, row 16):
 
 | # | Component | Job | Depends on |
 | --- | --- | --- | --- |
@@ -204,6 +204,7 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | 13 | `Admin\SettingsScreen` | The one screen: the three fields and the status block | Rules, Status |
 | 14 | `Admin\Status` | Reads the counter, the storage engine, the orders waiting and the warnings | Counter, WooCommerce |
 | 15 | `Rest\Routes` | Read and save the settings | Rules, Counter |
+| 16 | `Lifecycle` | Install, upgrade and deactivate on each site: creates the options (the counter starts at the highest stored number on a reinstall) and the log table, runs migrations by `perfson_db_version`, schedules and removes the nightly clean-up; uninstall is `uninstall.php` | `$wpdb`, C5 |
 
 **Data.**
 
@@ -298,7 +299,7 @@ Edge cases: a prefix with a trailing space or only digits; minimum digits 12 and
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-Install creates the options with the counter at 0, and schedules the nightly clean-up. Upgrade runs by `perfson_db_version`; no released version exists. **Deactivate** keeps all data and removes the nightly clean-up; orders reaching a numbering status while the plugin is off get no number and no catch-up is made (F3, F9). **Uninstall** removes the options, the log and the scheduled actions unless "keep" is ticked; it never removes the number and label stored on orders (Must never 8). The readme says that after uninstall orders show WooCommerce's own numbers again.
+Install creates the options with the counter at 0, and schedules the nightly clean-up. When the counter option is missing but orders already hold numbers (a reinstall after an uninstall without "keep"), install sets the counter to the highest `_perfson_number` stored on any order, HPOS and legacy storage, so no number is given twice (Must never 2). Upgrade runs by `perfson_db_version`; no released version exists. **Deactivate** keeps all data and removes the nightly clean-up; orders reaching a numbering status while the plugin is off get no number and no catch-up is made (F3, F9). **Uninstall** removes the options, the log and the scheduled actions unless "keep" is ticked; it never removes the number and label stored on orders (Must never 8). The readme says that after uninstall orders show WooCommerce's own numbers again.
 
 ## 15. Open questions
 
