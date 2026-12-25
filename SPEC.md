@@ -304,6 +304,11 @@ Install creates the options with the counter at 0, and schedules the nightly cle
 
 1. Demand beyond install counts is unmeasured: forum thread counts were not collected. The maintainers measure after release.
 2. Whether WooCommerce's order save, HPOS and legacy, issues its own `START TRANSACTION` between our `UPDATE` and our `COMMIT` and so ends our transaction. The developer checks first (§9 fallback if it does). The spec of the whole design depends on this answer; the first milestone is a test of exactly this.
+   - **Answered (2026-12-25): nothing ends our transaction.** WooCommerce 11.4.1 on MariaDB 10.11 (`mariadb:10.11` from `.dev.env`), both HPOS and legacy storage. `TransactionProbeTest` records the SQL:
+     - between our `UPDATE` of the counter and our `ROLLBACK`, with our two meta writes and `save_meta_data()` in between, the only statements are our two meta inserts: no `START TRANSACTION`, `BEGIN`, `COMMIT`, `SET autocommit` or implicit-commit DDL;
+     - the `woocommerce_order_status_processing` hook (where F3 numbers orders) runs with no transaction control statement before it and none after it, so WooCommerce does not wrap the status change in a transaction of its own;
+     - after the `ROLLBACK` the counter and both meta values are as they were before the `UPDATE`.
+     - The design in §9 stands. The test asserts these results, so a WooCommerce update that changes them fails the nightly run (§11).
 3. Whether the WooCommerce REST orders endpoint can search by a custom number without our own route. v0.1 only shows the number in `number`. The developer reports.
 4. Search volumes for §5: measured after release.
 5. How to detect another plugin that also overrides `woocommerce_order_number` (the developer picks the check, and its wording on our screen).
