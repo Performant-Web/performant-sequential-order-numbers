@@ -80,15 +80,16 @@ final class EventLog {
 	/**
 	 * The newest lines, newest first.
 	 *
-	 * @param int $limit How many.
+	 * @param int    $limit How many.
+	 * @param string $event Only lines with this event key; all lines when empty.
 	 * @return array<int, array<string, mixed>> Rows with id, logged_at, event, order_id, label, user_id, message.
 	 */
-	public function recent( int $limit = 20 ): array {
+	public function recent( int $limit = 20, string $event = '' ): array {
 		global $wpdb;
 		$table    = (string) esc_sql( Lifecycle::table_name() );
 		$suppress = $wpdb->suppress_errors();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table; its name can't be a placeholder.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, logged_at, event, order_id, label, user_id, message FROM `{$table}` ORDER BY id DESC LIMIT %d", max( 1, $limit ) ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, logged_at, event, order_id, label, user_id, message FROM `{$table}` WHERE ( %s = '' OR event = %s ) ORDER BY id DESC LIMIT %d", $event, $event, max( 1, $limit ) ), ARRAY_A );
 		$wpdb->suppress_errors( $suppress );
 		return is_array( $rows ) ? $rows : array();
 	}
