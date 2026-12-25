@@ -34,6 +34,13 @@ if ( ! class_exists( 'WC_Abstract_Order' ) ) {
 		}
 
 		/**
+		 * @return string
+		 */
+		public function get_status() {
+			return '';
+		}
+
+		/**
 		 * @param string $key The meta key.
 		 * @return mixed
 		 */
