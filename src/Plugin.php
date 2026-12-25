@@ -37,6 +37,8 @@ final class Plugin {
 		add_action( 'wp_initialize_site', array( Lifecycle::class, 'initialize_site' ), 100 );
 		add_action( 'wp_uninitialize_site', array( Lifecycle::class, 'uninitialize_site' ) );
 
+		Rest\Routes::init();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
