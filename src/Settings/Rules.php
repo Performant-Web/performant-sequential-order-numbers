@@ -1,0 +1,119 @@
+<?php
+/**
+ * Validates the three numbering settings. Each method returns the clean value or a WP_Error that names the field.
+ *
+ * @package Performant\SequentialOrderNumbers
+ */
+
+namespace Performant\SequentialOrderNumbers\Settings;
+
+use WP_Error;
+
+/**
+ * Refusals carry the reason in plain words (SPEC F1) and the field, so the screen and REST can show them.
+ */
+final class Rules {
+
+	private const MAX_PREFIX_LENGTH = 20;
+
+	private const PREFIX_PATTERN = '/^[\p{L}0-9 \-_\/.#]*$/u';
+
+	private const MAX_NUMBER_DIGITS = 15;
+
+	private const MAX_MIN_DIGITS = 12;
+
+	/**
+	 * Checks the prefix. Length and characters are checked on the raw text, before sanitising, so a
+	 * stripped "<" or "$" is refused rather than silently dropped.
+	 *
+	 * @param string $raw The prefix as entered.
+	 * @return string|WP_Error
+	 */
+	public static function prefix( string $raw ) {
+		$text = trim( $raw );
+		if ( mb_strlen( $text ) > self::MAX_PREFIX_LENGTH ) {
+			return self::error(
+				'perfson_prefix_length',
+				__( 'The prefix can be at most 20 characters.', 'performant-sequential-order-numbers' ),
+				'prefix'
+			);
+		}
+		if ( 1 !== preg_match( self::PREFIX_PATTERN, $text ) ) {
+			return self::error(
+				'perfson_prefix_characters',
+				__( 'The prefix can only use letters, digits, spaces and - _ / . #', 'performant-sequential-order-numbers' ),
+				'prefix'
+			);
+		}
+		return sanitize_text_field( $text );
+	}
+
+	/**
+	 * Checks the next number: a whole number from 1 to 15 digits, above the counter (the last number given).
+	 *
+	 * @param string|int $raw  The next number as entered.
+	 * @param int        $last The counter: the last number given.
+	 * @return int|WP_Error
+	 */
+	public static function next_number( $raw, int $last ) {
+		$text = trim( (string) $raw );
+		if ( 1 !== preg_match( '/^[0-9]{1,' . self::MAX_NUMBER_DIGITS . '}$/', $text ) || (int) $text < 1 ) {
+			return self::error(
+				'perfson_next_number_invalid',
+				__( 'The next number must be a whole number from 1 to 999999999999999.', 'performant-sequential-order-numbers' ),
+				'next_number'
+			);
+		}
+		$number = (int) $text;
+		if ( $number <= $last ) {
+			return self::error(
+				'perfson_next_number_too_low',
+				sprintf(
+					/* translators: 1: the number entered, 2: the lowest number that is accepted. */
+					__( '%1$d or a higher number was already given. Enter %2$d or more.', 'performant-sequential-order-numbers' ),
+					$number,
+					$last + 1
+				),
+				'next_number'
+			);
+		}
+		return $number;
+	}
+
+	/**
+	 * Checks the minimum digits: a whole number from 1 to 12.
+	 *
+	 * @param string|int $raw The minimum digits as entered.
+	 * @return int|WP_Error
+	 */
+	public static function min_digits( $raw ) {
+		$text = trim( (string) $raw );
+		if ( 1 !== preg_match( '/^[0-9]{1,2}$/', $text ) || (int) $text < 1 || (int) $text > self::MAX_MIN_DIGITS ) {
+			return self::error(
+				'perfson_min_digits_invalid',
+				__( 'Minimum digits must be a whole number from 1 to 12.', 'performant-sequential-order-numbers' ),
+				'min_digits'
+			);
+		}
+		return (int) $text;
+	}
+
+	/**
+	 * Builds the error in the shape the REST routes return (status 400 and the field).
+	 *
+	 * @param string $code    Machine code, prefixed perfson_.
+	 * @param string $message Plain-words reason.
+	 * @param string $field   The setting refused.
+	 * @return WP_Error
+	 */
+	private static function error( string $code, string $message, string $field ): WP_Error {
+		return new WP_Error(
+			$code,
+			$message,
+			array(
+				'status' => 400,
+				'field'  => $field,
+			)
+		);
+	}
+}
