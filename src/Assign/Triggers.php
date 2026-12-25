@@ -70,7 +70,7 @@ final class Triggers {
 	}
 
 	/**
-	 * Eligibility, then one call to the Assigner. busy and failed are left for the retry (F7).
+	 * Eligibility, then one call to the Assigner. busy and failed go to Retry (F7).
 	 *
 	 * @param \WC_Abstract_Order $order The order.
 	 */
@@ -83,6 +83,9 @@ final class Triggers {
 			return;
 		}
 		self::$handled[ $id ] = true;
-		( new Assigner() )->assign( $order );
+		$result               = ( new Assigner() )->assign( $order );
+		if ( Assigner::BUSY === $result || Assigner::FAILED === $result ) {
+			Retry::schedule_first( $order, $result );
+		}
 	}
 }
