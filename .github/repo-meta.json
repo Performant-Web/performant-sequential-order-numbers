@@ -1,0 +1,12 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Order numbers that count up one by one, with your prefix and starting number, shown everywhere WooCommerce shows an order number.",
+	"homepage": "https://performantweb.com/plugins/sequential-order-numbers",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"woocommerce",
+		"order-numbers",
+		"orders"
+	]
+}
