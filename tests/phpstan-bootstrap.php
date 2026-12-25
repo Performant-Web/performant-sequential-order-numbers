@@ -19,6 +19,29 @@ if ( ! function_exists( 'wc_get_orders' ) ) {
 		return array();
 	}
 }
+// The order class Assign\Eligibility type-hints; the methods it calls.
+if ( ! class_exists( 'WC_Abstract_Order' ) ) {
+	/**
+	 * Stub for PHPStan.
+	 */
+	abstract class WC_Abstract_Order {
+
+		/**
+		 * @return string
+		 */
+		public function get_type() {
+			return '';
+		}
+
+		/**
+		 * @param string $key The meta key.
+		 * @return mixed
+		 */
+		public function get_meta( $key ) {
+			return '';
+		}
+	}
+}
 if ( ! function_exists( 'wc_get_order_statuses' ) ) {
 	/**
 	 * Stub for PHPStan.
