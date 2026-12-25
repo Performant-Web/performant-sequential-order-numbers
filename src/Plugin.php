@@ -42,6 +42,7 @@ final class Plugin {
 		Admin\SettingsScreen::init();
 		Assign\Triggers::init();
 		Assign\Retry::init();
+		Display\NumberFilter::init();
 
 		/**
 		 * Fires once the plugin has booted.

@@ -315,6 +315,8 @@ Install creates the options with the counter at 0, and schedules the nightly cle
 4. Search volumes for §5: measured after release.
 5. How to detect another plugin that also overrides `woocommerce_order_number` (the developer picks the check, and its wording on our screen).
 6. How WooCommerce 10's block-based emails read the order number: the developer tests every core email against F4.
+   - **Answered (2026-12-25), WooCommerce 11.4.1:** `DisplayTest` calls `trigger()` on every core email and captures subject and body with `pre_wp_mail`. New order, cancelled, failed, processing, refunded and customer invoice show the stored label. The on-hold, completed and customer note emails (as their default templates render here) show no order number at all, so there is nothing to replace. Block-based emails were not switched on in this test; if WooCommerce enables them by default, the test is re-run with them.
+   - The thank-you number is in the `checkout/thankyou.php` template, not the `woocommerce_thankyou` hook output; WooCommerce's order status note names no order number.
 7. Whether the stored user id in the deletion log needs a privacy exporter and eraser row: the developer checks against WordPress's guidance; no component waits.
 8. Which MySQL and MariaDB versions the transaction and lock-wait setting were tested on, and the wait limit of 5 seconds: the developer measures against the large fixture and the budgets in §10, which are starting points.
 
