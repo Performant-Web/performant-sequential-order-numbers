@@ -1,0 +1,275 @@
+<?php
+/**
+ * Assign\Assigner: one number and label, written in one transaction (SPEC §9, F2, F3).
+ *
+ * @package Performant\SequentialOrderNumbers
+ */
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- The tests use SQL on purpose.
+
+namespace Performant\SequentialOrderNumbers\Tests;
+
+use Performant\SequentialOrderNumbers\Assign\Assigner;
+use Performant\SequentialOrderNumbers\Counter\Transaction;
+use Performant\SequentialOrderNumbers\Tests\Helpers\Storage;
+use WP_UnitTestCase;
+
+/**
+ * Covers Assigner on HPOS and on legacy storage.
+ */
+class AssignerTest extends WP_UnitTestCase {
+
+	const COUNTER = 'perfson_last_number';
+
+	/**
+	 * Every test runs once on each order storage.
+	 *
+	 * @return array<string, array{bool}>
+	 */
+	public function storage_modes(): array {
+		return array(
+			'legacy posts' => array( false ),
+			'HPOS'         => array( true ),
+		);
+	}
+
+	/**
+	 * Orders made by the test, deleted afterwards (the Assigner commits).
+	 *
+	 * @var int[]
+	 */
+	private $order_ids = array();
+
+	/**
+	 * A counter, a prefix and a minimum of digits.
+	 */
+	public function set_up() {
+		parent::set_up();
+		delete_option( self::COUNTER );
+		add_option( self::COUNTER, '6', '', 'no' );
+		update_option( 'perfson_prefix', 'WEB-' );
+		update_option( 'perfson_min_digits', 4 );
+	}
+
+	/**
+	 * Removes what the Assigner committed.
+	 */
+	public function tear_down() {
+		remove_all_filters( 'perfson_label' );
+		remove_all_actions( 'perfson_order_numbered' );
+		foreach ( $this->order_ids as $id ) {
+			$order = wc_get_order( $id );
+			if ( $order ) {
+				$order->delete( true );
+			}
+		}
+		delete_option( self::COUNTER );
+		delete_option( 'perfson_prefix' );
+		delete_option( 'perfson_min_digits' );
+		Storage::restore();
+		parent::tear_down();
+	}
+
+	/**
+	 * Makes a processing order on the given storage.
+	 *
+	 * @param bool $hpos True for HPOS.
+	 * @return \WC_Order
+	 */
+	private function order( bool $hpos ): \WC_Order {
+		Storage::use_hpos( $hpos );
+		$order             = Storage::create_order( 'processing' );
+		$this->order_ids[] = $order->get_id();
+		return $order;
+	}
+
+	/**
+	 * Prefix, padding, counter and the action.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_numbers_an_order( bool $hpos ) {
+		$order = $this->order( $hpos );
+		$fired = array();
+		add_action(
+			'perfson_order_numbered',
+			static function ( ...$args ) use ( &$fired ) {
+				$fired[] = $args;
+			},
+			10,
+			3
+		);
+
+		$this->assertSame( 'numbered', ( new Assigner() )->assign( $order ) );
+
+		$this->assertSame( array( '7' ), Storage::stored_meta( $order->get_id(), '_perfson_number' ) );
+		$this->assertSame( array( 'WEB-0007' ), Storage::stored_meta( $order->get_id(), '_perfson_label' ) );
+		$this->assertSame( '7', Storage::stored_counter() );
+		$this->assertSame( array( array( $order->get_id(), 7, 'WEB-0007' ) ), $fired );
+	}
+
+	/**
+	 * Digits are never cut.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_a_longer_number_is_kept_whole( bool $hpos ) {
+		update_option( self::COUNTER, '12344' );
+		$order = $this->order( $hpos );
+
+		( new Assigner() )->assign( $order );
+
+		$this->assertSame( array( 'WEB-12345' ), Storage::stored_meta( $order->get_id(), '_perfson_label' ) );
+	}
+
+	/**
+	 * A second call gives nothing and the counter goes back.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_a_second_call_is_already( bool $hpos ) {
+		$order    = $this->order( $hpos );
+		$assigner = new Assigner();
+		$assigner->assign( $order );
+
+		$this->assertSame( 'already', $assigner->assign( wc_get_order( $order->get_id() ) ) );
+		$this->assertSame( '7', Storage::stored_counter() );
+		$this->assertSame( array( '7' ), Storage::stored_meta( $order->get_id(), '_perfson_number' ) );
+	}
+
+	/**
+	 * The label filter changes what is stored.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_the_label_filter_is_stored( bool $hpos ) {
+		$order = $this->order( $hpos );
+		add_filter(
+			'perfson_label',
+			static function ( $label ) {
+				return $label . '-X';
+			}
+		);
+
+		( new Assigner() )->assign( $order );
+
+		$this->assertSame( array( 'WEB-0007-X' ), Storage::stored_meta( $order->get_id(), '_perfson_label' ) );
+	}
+
+	/**
+	 * F3: a failure leaves the counter as before and the number for the next order.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_a_failure_rolls_back( bool $hpos ) {
+		$order = $this->order( $hpos );
+		$throw = static function () {
+			throw new \RuntimeException( 'No.' );
+		};
+		add_filter( 'perfson_label', $throw );
+
+		$this->assertSame( 'failed', ( new Assigner() )->assign( $order ) );
+
+		$this->assertSame( '6', Storage::stored_counter() );
+		$this->assertSame( array(), Storage::stored_meta( $order->get_id(), '_perfson_number' ) );
+		$this->assertSame( array(), Storage::stored_meta( $order->get_id(), '_perfson_label' ) );
+		$this->assertSame( '', (string) $order->get_meta( '_perfson_number' ) );
+
+		remove_filter( 'perfson_label', $throw );
+		$next = $this->order( $hpos );
+		( new Assigner() )->assign( $next );
+		$this->assertSame( array( '7' ), Storage::stored_meta( $next->get_id(), '_perfson_number' ) );
+	}
+
+	/**
+	 * Must never 6: nothing on the order changes but our two values.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_only_our_meta_changes( bool $hpos ) {
+		$order = $this->order( $hpos );
+		$order->update_meta_data( 'other', 'kept' );
+		$order->save();
+		$before = wc_get_order( $order->get_id() );
+		$notes  = count( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ) );
+
+		( new Assigner() )->assign( $order );
+
+		$after = wc_get_order( $order->get_id() );
+		$this->assertSame( $before->get_id(), $after->get_id() );
+		$this->assertSame( $before->get_status(), $after->get_status() );
+		$this->assertEquals( $before->get_date_modified(), $after->get_date_modified() );
+		$this->assertSame( $before->get_edit_order_url(), $after->get_edit_order_url() );
+		$this->assertSame( 'kept', $after->get_meta( 'other' ) );
+		$this->assertCount( $notes, wc_get_order_notes( array( 'order_id' => $after->get_id() ) ) );
+
+		$names = array_map(
+			static function ( $meta ) {
+				return $meta->key;
+			},
+			$after->get_meta_data()
+		);
+		$names = array_diff( $names, array( '_perfson_number', '_perfson_label' ) );
+		$this->assertEqualsCanonicalizing(
+			array_map(
+				static function ( $meta ) {
+					return $meta->key;
+				},
+				$before->get_meta_data()
+			),
+			array_values( $names )
+		);
+	}
+
+	/**
+	 * While another connection holds the counter row, the answer is busy.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_busy_while_the_counter_is_held( bool $hpos ) {
+		global $wpdb;
+		$order = $this->order( $hpos );
+		$wpdb->query( 'COMMIT' );
+
+		$other = new \mysqli( DB_HOST, DB_USER, DB_PASSWORD, DB_NAME ); // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__mysqli
+		$other->query( 'START TRANSACTION' );
+		$other->query( "UPDATE {$wpdb->options} SET option_value = option_value WHERE option_name = '" . self::COUNTER . "'" );
+		try {
+			$result = ( new Assigner( null, new Transaction( 1 ) ) )->assign( $order );
+		} finally {
+			$other->query( 'ROLLBACK' );
+			$other->close();
+		}
+
+		$this->assertSame( 'busy', $result );
+		$this->assertSame( array(), Storage::stored_meta( $order->get_id(), '_perfson_number' ) );
+		$this->assertSame( '6', Storage::stored_counter() );
+	}
+
+	/**
+	 * SPEC §10: at most 9 queries beyond WooCommerce's own.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_query_count( bool $hpos ) {
+		$order = $this->order( $hpos );
+		get_option( 'perfson_prefix' );
+		get_option( 'perfson_min_digits' );
+
+		$log = Storage::query_log(
+			static function () use ( $order ) {
+				( new Assigner() )->assign( $order );
+			}
+		);
+
+		$this->assertLessThanOrEqual( 9, count( $log ), implode( "\n", $log ) );
+	}
+}

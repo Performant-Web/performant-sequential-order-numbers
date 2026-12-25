@@ -249,7 +249,7 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | --- | --- | --- |
 | Front-end page that shows no order (active vs inactive) | +0 queries, 0 bytes of our code (PR gate); time recorded, judged nightly | QUALITY.md §5 |
 | A page that shows an order number (thank-you, My Account) | +0 queries | a test comparing query counts |
-| The request where an order reaches a numbering status | at most 8 queries beyond WooCommerce's own (starting point to confirm) | a PHPUnit test on the status change |
+| The request where an order reaches a numbering status | at most 9 queries beyond WooCommerce's own: wait limit, `START TRANSACTION`, the counter's `UPDATE` and read, the re-check, two meta inserts, `COMMIT`, wait-limit restore (measured in `AssignerTest`; starting point to confirm) | a PHPUnit test on the status change |
 | The counter lock | held for one write; at most 50 ms at the 95th percentile on the large fixture (starting point to confirm); the wait limit is 5 seconds | nightly measurement on the large fixture with 20 parallel requests |
 | Orders list of 50 orders (active vs inactive) | at most 2 more queries | PHPUnit with the large fixture |
 | Our settings screen | at most 10 queries and 300 ms on the large fixture | PHPUnit and the nightly fixture |
