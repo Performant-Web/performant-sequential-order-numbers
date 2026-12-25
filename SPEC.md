@@ -205,6 +205,7 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | 14 | `Admin\Status` | Reads the counter, the storage engine, the orders waiting and the warnings | Counter, WooCommerce |
 | 15 | `Rest\Routes` | Read and save the settings | Rules, Counter |
 | 16 | `Lifecycle` | Install, upgrade and deactivate on each site: creates the options (the counter starts at the highest stored number on a reinstall) and the log table, runs migrations by `perfson_db_version`, schedules and removes the nightly clean-up; uninstall is `uninstall.php` | `$wpdb`, C5 |
+| 17 | `Log\EventLog` | The plugin's copy of CORE C6: writes and reads log lines; the nightly clean-up removes lines older than 365 days, then the oldest beyond 5,000 rows (500 per batch, 20 seconds a run) | `$wpdb`, Lifecycle |
 
 **Data.**
 
@@ -216,7 +217,7 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | `perfson_keep_data` | option | off | yes |
 | `perfson_db_version` | option | current | yes |
 | `_perfson_number` (integer) and `_perfson_label` (string) | order meta (HPOS meta table or post meta) | none until numbered | **no, never removed by the plugin** |
-| Log lines (retries, busy counter, deleted numbered orders) | C6 event log | none | yes, unless "keep" |
+| Log lines (retries, busy counter, deleted numbered orders), kept 365 days and at most 5,000 rows | C6 event log | none | yes, unless "keep" |
 | One retry action per busy order (group `perfson`) | Action Scheduler | none | yes (cancelled) |
 | Nightly clean-up of the log | one scheduled event | on activation | yes |
 

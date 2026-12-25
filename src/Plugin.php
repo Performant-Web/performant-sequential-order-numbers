@@ -38,6 +38,7 @@ final class Plugin {
 		add_action( 'wp_uninitialize_site', array( Lifecycle::class, 'uninitialize_site' ) );
 
 		Rest\Routes::init();
+		Log\EventLog::init();
 
 		/**
 		 * Fires once the plugin has booted.
