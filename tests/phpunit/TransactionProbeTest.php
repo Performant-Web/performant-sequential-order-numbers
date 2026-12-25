@@ -51,6 +51,7 @@ class TransactionProbeTest extends WP_UnitTestCase {
 		}
 		$this->orders = array();
 		remove_all_actions( 'woocommerce_order_status_processing' );
+		\Performant\SequentialOrderNumbers\Assign\Triggers::init();
 		delete_option( self::COUNTER );
 		Storage::restore();
 		parent::tear_down();
@@ -93,6 +94,8 @@ class TransactionProbeTest extends WP_UnitTestCase {
 	public function test_processing_hook_runs_outside_a_woocommerce_transaction( bool $hpos ) {
 		Storage::use_hpos( $hpos );
 		$order = $this->make_order( 'pending' );
+		// Our own trigger would open the transaction before the probe's mark.
+		remove_all_actions( 'woocommerce_order_status_processing' );
 		add_action(
 			'woocommerce_order_status_processing',
 			static function () {

@@ -11,6 +11,7 @@ namespace Performant\SequentialOrderNumbers\Tests\Helpers;
 
 use Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer;
 use Automattic\WooCommerce\Utilities\OrderUtil;
+use Performant\SequentialOrderNumbers\Assign\Triggers;
 use WC_Order;
 use WC_Order_Item_Product;
 
@@ -76,9 +77,10 @@ class Storage {
 	 * Creates and saves an order with one line item in the given status.
 	 *
 	 * @param string $status The order status, without the wc- prefix.
+	 * @param bool   $triggers True to leave the Triggers on while the order is saved.
 	 * @return WC_Order
 	 */
-	public static function create_order( string $status = 'pending' ): WC_Order {
+	public static function create_order( string $status = 'pending', bool $triggers = false ): WC_Order {
 		$item = new WC_Order_Item_Product();
 		$item->set_name( 'Probe item' );
 		$item->set_quantity( 1 );
@@ -89,7 +91,16 @@ class Storage {
 		$order->set_status( $status );
 		$order->set_total( 10 );
 		$order->add_item( $item );
+		if ( $triggers ) {
+			$order->save();
+			return $order;
+		}
+		// Most tests number orders themselves, so the Triggers stay out of the way while the order is made.
+		remove_action( 'woocommerce_new_order', array( Triggers::class, 'on_new_order' ), 1 );
+		remove_action( 'woocommerce_order_status_processing', array( Triggers::class, 'on_status' ), 1 );
+		remove_action( 'woocommerce_order_status_completed', array( Triggers::class, 'on_status' ), 1 );
 		$order->save();
+		Triggers::init();
 
 		return $order;
 	}
