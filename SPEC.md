@@ -7,7 +7,7 @@
 | Slug | `performant-sequential-order-numbers` (free on WordPress.org: not found by search, checked 2026-12-25; recheck before submission) |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-26 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`); WooCommerce: the floor in that file |
 | Research | factory `research/performant-sequential-order-numbers.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -65,6 +65,14 @@ Demand beyond install counts is not measured (§15, 1). The 1★ topics counted 
 | Search the orders list by the custom number | v0.1 | F5 |
 | HPOS compatibility | v0.1 | §11 |
 
+**v0.2 rows of the parity table** (**v0.2**; the **later** rows above stay as written; a row here says what v0.2 does with it):
+
+| Their free version | Ours in v0.2 | Where |
+| --- | --- | --- |
+| Order-date prefix | **v0.2**: a date in the label, between the prefix and the number, taken at the moment the number is given (the competitor's page names the feature; how it picks the date is not on the page, §15, 9) | F12 |
+| Suffix and increment | **v0.2**: a suffix after the number; an increment from 1 to 100 | F11, F13 |
+| Yearly, monthly or daily reset | **not written into this spec**: it lowers the counter and reuses a number, which §6 forbids; it waits for Mike's decision | PR of #67 |
+
 ## 5. Search keywords
 
 | Field | Value |
@@ -105,6 +113,18 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | Privacy: none needed (no personal data), §13 | yes |
 
 **Not doing (v1), and why:** numbering existing orders or renumbering anything (hard to undo, and the sequence of existing orders is the owner's record); a number at order creation (it would use numbers on drafts and failed orders, §8 F3); a reset by year, month or day; date, order data or text templates inside the number; a suffix or an increment other than 1; separate series (by payment method, shop, or invoice and credit note); catching up orders that were paid while the plugin was off; a number search in the REST API (§15, 3); a notice, dashboard widget or any screen other than our own.
+
+**v0.2 scope** (**v0.2**; the v0.1 table and the paragraph above do not change):
+
+| Capability | In v0.2 |
+| --- | --- |
+| A suffix after the number (F11) | yes |
+| A date in the label, from a short list of formats (F12) | yes |
+| An increment from 1 to 100 (F13) | yes |
+| A preview of the next label on the settings screen (F14) | yes |
+| Reset by year, month or day | no, awaiting a decision (it lowers the counter, §6.2 and §6.5) |
+| Order data or free text templates in the number | no (order data can hold personal data) |
+| Numbering or renumbering existing orders; a number at creation; catching up orders paid while the plugin was off; separate series | no (§6.3, §6.4, hard to undo) |
 
 ## 8. User flows and acceptance criteria
 
@@ -183,6 +203,44 @@ How these were chosen: the competitors' names and the words in the pains above. 
     - [ ] Given "Keep the settings and log when the plugin is deleted" is unticked and the plugin is deleted, then the options, the log and the scheduled retries are removed, and the number and label stored on each order are kept. Given it is ticked, then the options and the log stay too.
     - [ ] Given the plugin is reactivated, then the counter continues from its stored value, and orders numbered before still show their labels.
 
+**v0.2 features.** Words as above. The *label* in v0.2 is: prefix, then the date (if chosen) and its separator, then the number with leading zeros, then the suffix. Example: prefix `WEB-`, date `YYYYMM`, separator `-`, minimum digits 4, suffix empty, number 7 on 2026-12-26 gives `WEB-202612-0007`. With every v0.2 setting at its default the label is exactly the v0.1 label. The *increment* is the step between two numbers (default 1); *the counter* is still the last number given, and the next order gets the counter plus the increment.
+
+11. **F11. A suffix. (v0.2)** WooCommerce → Order Numbers gets a Suffix field under Prefix.
+    - [ ] Given a new install or an upgrade from v0.1, then the suffix is empty and no label changes.
+    - [ ] Given suffix `-W` and prefix `WEB-`, minimum digits 4, when an order is numbered at 7, then its label is `WEB-0007-W` and the stored number is the integer 7.
+    - [ ] Given a suffix longer than 20 characters or with characters outside the set allowed for the prefix (F1), then it is refused with the reason and nothing is saved (REST: 400 with the same text).
+    - [ ] Given the owner changes the suffix, then orders that already have a number keep their label; the screen says so beside the field.
+    - [ ] Given a suffix that is only digits, then it is accepted, and the screen shows the preview (F14) so the owner sees the label.
+    - [ ] Given a user without `manage_woocommerce`, or a request without a nonce, then the route refuses with 403.
+
+12. **F12. A date in the label. (v0.2)** A Date field with a list: none (default), `YYYY`, `YY`, `YYYYMM`, `YYMM`, `YYYYMMDD`, `YYMMDD`; and a Separator after the date: none (default), `-`, `_`, `/` or `.`. The date is the moment the number is given, in the site's timezone. The number does not restart when the date changes.
+    - [ ] Given date `none`, then the label has no date and no separator, whatever the separator field holds.
+    - [ ] Given date `YYYYMM`, separator `-` and an order numbered on 2026-12-26 at 23:59 site time, then the label is `WEB-202612-0007` and the date comes from the site's timezone, not from UTC.
+    - [ ] Given the same order is saved again, or the status changes again, then the label does not change (it is read from the stored label, F4).
+    - [ ] Given an order created on 31 December and paid on 2 January, then its date is the day of numbering (2 January); the screen says "The date is the day the number is given."
+    - [ ] Given a date format outside the list or a separator outside the list, then it is refused (REST: 400).
+    - [ ] Given the date changes from one day to the next, then the number keeps counting up and no number is repeated (§6.1, §6.2).
+    - [ ] Given a site whose timezone has a daylight-saving change, then the date is still the local date at the moment of numbering.
+    - [ ] Given a permission failure, then the same 403 as F1.
+
+13. **F13. An increment. (v0.2)** An Increment field, a whole number from 1 to 100, default 1.
+    - [ ] Given increment 10 and the counter at 1050, then the next order gets 1060, and the screen shows "Next number: 1060."
+    - [ ] Given the owner changes the increment from 1 to 10 with the counter at 1050, then the next order gets 1060 and the counter never goes down; orders that already have a number keep it.
+    - [ ] Given the counter at 1050 and increment 10, when the owner enters a next number of 1055, then it is refused: "1055 or a higher number is already counted. Enter 1060 or more." and the counter is unchanged. Given 1070, then the counter becomes 1060 and the next order gets 1070.
+    - [ ] Given a new install with increment 10, then the next number can be 10 or more; "1" is refused with "Enter 10 or more."
+    - [ ] Given an increment outside 1 to 100 or not a whole number, then it is refused with the reason.
+    - [ ] Given 20 orders that reach Processing at once with increment 5, then they receive 20 different numbers, each 5 more than the one before, none repeated (F6 with a step).
+    - [ ] Given the counter plus the increment would be longer than 15 digits, then the order is not numbered, a log line records it ("Order 57 was not numbered: the next number is too long."), no retry is scheduled, and the status block shows red.
+    - [ ] Given the increment is 5, then what "without gaps" means (F3) is: two orders numbered one after the other differ by exactly the increment that was set at that moment. The settings screen says so beside the field. A failed or rolled-back save still returns the number (F3).
+    - [ ] Given a user without `manage_woocommerce`, or no nonce, then the route refuses with 403.
+
+14. **F14. A preview of the next label. (v0.2)** Under the fields the screen shows "The next order will be numbered WEB-202612-0007-W." and, when the saved settings differ from the fields, the same line for the unsaved values.
+    - [ ] Given any valid settings, then the preview is the label the next order would get now, built by `Format\Label` with the same code as a real number, and it does not take a number.
+    - [ ] Given invalid fields, then the preview shows nothing, and the field's error shows instead.
+    - [ ] Given the preview is shown, then it costs no write: the counter is read, not changed, and a test shows the counter is the same before and after.
+    - [ ] Given the REST read fails, then the preview shows the error text and a retry (§9 Admin UI).
+    - [ ] Given a user without `manage_woocommerce`, then the route refuses with 403.
+
 ## 9. Design
 
 **Components** (thin plugin, fat core: C1 bootstrap and HPOS declaration, C2 settings, C3 admin UI kit, C4 REST base, C5 job runner, C6 event log come from the core and are not listed; C12 lifecycle is the plugin's own `Lifecycle`, row 16):
@@ -244,6 +302,40 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | `src/Audit/*` | F8 | administrator |
 | `src/Admin/*`, `src/Rest/*` | F1, F9, F10 | shop_manager, administrator, customer (refused) |
 
+**v0.2 additions to the design** (**v0.2**; rows 1 to 18 do not change except as listed).
+
+| # | Component | Job | Depends on |
+| --- | --- | --- | --- |
+| 19 | `Format\DateStamp` | Turns the moment of numbering into the chosen date text in the site's timezone | WordPress |
+| 20 | `Format\Preview` | Builds the label the next order would get, without taking a number | Label, DateStamp, Counter (read only) |
+
+v0.2 extends four existing components: `Settings\Rules` (suffix, date format, separator, increment, and the next-number rule with a step), `Format\Label` (suffix and date), `Counter\Counter` (adds the increment instead of 1), `Rest\Routes` (the new fields in `GET` and `POST /settings`, and `preview` in the read). `Admin\SettingsScreen` shows the fields and the preview. The Assigner, Triggers, Retry, filters and the search stay as they are.
+
+**Data added in v0.2.**
+
+| Setting | Where stored | Default | Removed on uninstall? |
+| --- | --- | --- | --- |
+| `perfson_suffix` | option | empty | yes, unless "keep" |
+| `perfson_date_format` (`none`, `Y`, `y`, `Ym`, `ym`, `Ymd`, `ymd`) | option | `none` | yes, unless "keep" |
+| `perfson_date_separator` | option | empty | yes, unless "keep" |
+| `perfson_increment` | option | 1 | yes, unless "keep" |
+
+No new table, no new order meta: `_perfson_number` stays the integer and `_perfson_label` holds the whole label. An upgrade from v0.1 adds no migration beyond `perfson_db_version`; a missing option reads as its default.
+
+**How a number is given in v0.2.** The one change to the v0.1 steps: the `UPDATE` adds the increment, `CAST(option_value AS UNSIGNED) + %d` with the increment as a prepared integer, in place of `+ 1`. The increment is read once before the transaction opens; the date text is made before the transaction opens (so the lock is not held while formatting) from the moment of numbering. A change of the increment while orders are numbered is safe, because the counter row is still raised by one `UPDATE` under its row lock and never lowered. Nothing else about the transaction, the wait limit, the rollback or the retry changes.
+
+**Hooks.** `perfson_label( $label, $number, $order )` (v0.1) receives the whole label, with prefix, date and suffix. No new hook.
+
+**Admin UI, v0.2.** The same screen. New fields: Suffix, Date, Separator, Increment, then the preview. Empty state: the defaults. Error state: each field shows its refusal; a failed REST call shows the text and a retry. Permission state: the screen and the routes need `manage_woocommerce`.
+
+**Component to flows map, v0.2:**
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Settings/*`, `src/Format/*` | F11, F12, F13, F14 | shop_manager, administrator |
+| `src/Counter/*` | F13 | administrator (the work itself has no user) |
+| `src/Admin/*`, `src/Rest/*` | F11 to F14 | shop_manager, administrator, customer (refused) |
+
 ## 10. Performance budget
 
 | Context | Budget | How measured |
@@ -255,6 +347,14 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | Orders list of 50 orders (active vs inactive) | at most 2 more queries | PHPUnit with the large fixture |
 | Our settings screen | at most 10 queries and 300 ms on the large fixture | PHPUnit and the nightly fixture |
 | Background work | the retry handles one order per action; the clean-up 500 rows per batch, 20 seconds | a test with 10,000 log rows |
+
+**v0.2 budget lines** (**v0.2**):
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| Any front-end page, with every v0.2 setting on | +0 queries, 0 bytes of new code: labels are read from the stored meta (F4), nothing is built on a page load | the v0.1 query tests, run with the v0.2 settings on |
+| The request where an order reaches a numbering status | the same 9 queries as v0.1; the date and the increment add none (the settings are read where the prefix is read, the date is made in PHP) | `AssignerTest` with date, suffix and increment set |
+| The settings read with the preview | at most 1 more query than v0.1 (the counter read); the screen stays inside 10 queries and 300 ms | PHPUnit and the nightly fixture |
 
 ## 11. Compatibility
 
@@ -293,15 +393,32 @@ How these were chosen: the competitors' names and the words in the pains above. 
 
 Edge cases: a prefix with a trailing space or only digits; minimum digits 12 and a counter near 15 digits; an order with a status plugin's custom status; a gateway that sets Processing and Completed in the same request; an order edited by two admins at once; an object cache plugin active; a read-only meta key set by another plugin; WooCommerce deactivated while the plugin is active (the screen says so; nothing is numbered); an order created by REST with a `set_paid` flag; multisite with the same prefix on two sites.
 
+**v0.2 tests** (**v0.2**):
+
+| Flow # | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F11 | PHPUnit `suffix` | label with suffix; refused values; old labels unchanged |
+| F12 | PHPUnit `date-label` | site timezone, midnight edge, daylight-saving day, stored label unchanged, list-only values, number not restarted |
+| F13 | PHPUnit `increment` | step of the increment; next-number rule; change of increment never lowers the counter; 15-digit limit |
+| F13, Must never 1 | PHPUnit `parallel` with increment 5 (20 processes) | 20 unique numbers, each 5 apart |
+| F13, F3 | PHPUnit `rollback` with increment 5 | an exception restores the counter |
+| F14 | PHPUnit + Playwright `preview` | preview equals the real label; the counter is unchanged; error and retry states |
+| F11 to F14 | PHPUnit `zero-queries` and `AssignerTest` | the v0.2 budget lines hold |
+| F11 to F14 | PHPUnit `old-labels-upgrade` | with v0.1 data, every label and the counter are unchanged after the upgrade and the defaults give v0.1 labels |
+| Must never 9 | PHPUnit `no-outside-calls` | still no HTTP request with v0.2 on |
+
 ## 13. Privacy, security and outside connections
 
 - **External requests:** none. Never telemetry. Readme "External services": "This plugin makes no outside requests."
 - **Personal data stored:** none. The log lines hold the order number, the order id and the id of the user who deleted it. It is a user id, not a name or an email; no exporter or eraser row is registered for it (provisional, §15, 7).
 - **Capability and nonce:** the screen and the routes need `manage_woocommerce`; every write needs a nonce. Output escaped. The prefix is stored sanitised and escaped on output; the routes take numbers and short text, never URLs or code. Searches use prepared statements.
+- **v0.2 (v0.2):** still no outside request and no personal data. The suffix is sanitised and escaped like the prefix; the date format and the separator are accepted only from fixed lists; the increment is an integer from 1 to 100 and goes into SQL as a prepared integer.
 
 ## 14. Install, upgrade, deactivate, uninstall
 
 Install creates the options with the counter at 0, and schedules the nightly clean-up. When the counter option is missing but orders already hold numbers (a reinstall after an uninstall without "keep"), install sets the counter to the highest `_perfson_number` stored on any order, HPOS and legacy storage, so no number is given twice (Must never 2). Upgrade runs by `perfson_db_version`; no released version exists. **Deactivate** keeps all data and removes the nightly clean-up; orders reaching a numbering status while the plugin is off get no number and no catch-up is made (F3, F9). **Uninstall** removes the options, the log and the scheduled actions unless "keep" is ticked; it never removes the number and label stored on orders (Must never 8). The readme says that after uninstall orders show WooCommerce's own numbers again.
+
+**v0.2 (v0.2).** Upgrade from v0.1 creates no option on its own; a missing v0.2 option reads as its default, so every v0.1 label and the counter stay as they were. Uninstall removes the four new options unless "keep" is ticked; the number and label on orders stay.
 
 ## 15. Open questions
 
@@ -322,6 +439,8 @@ Install creates the options with the counter at 0, and schedules the nightly cle
 7. Whether the stored user id in the deletion log needs a privacy exporter and eraser row: the developer checks against WordPress's guidance; no component waits.
    - **Answered (2026-12-26), provisional (planner, 2026-12-25; Mike reviews at the release gate):** no personal-data exporter or eraser for the log. A `deleted` line stores the id of the user who deleted the order, never a name or an email, and is kept at most 365 days (§9 Data, `Log\EventLog`). The alternative, if Mike decides otherwise: register an exporter and an eraser that list, and blank `user_id` in, our log rows for the requested user.
 8. Which MySQL and MariaDB versions the transaction and lock-wait setting were tested on, and the wait limit of 5 seconds: the developer measures against the large fixture and the budgets in §10, which are starting points.
+
+9. **(v0.2)** Which date the competitor's order-date prefix uses (the order's creation date or another) is not on its page. v0.2 uses the day the number is given, so dates never go backwards as numbers go up. If owners expect the order's creation date, that is a later change.
    - **Answered (2026-12-26):** tested on MariaDB 10.11 (`mariadb:10.11` from `.dev.env`; server 10.11.20). `ParallelTest` starts 20 processes at one moment; the counter row was held at most 4.7 ms at the 95th percentile (nearest rank, the 19th of 20; measured in the test's worker as an upper bound), inside the 50 ms budget of §10. The transaction sets `innodb_lock_wait_timeout` to 5 and restores it (asserted by `CounterTest` and `TransactionTest`). The nightly matrix (MySQL 8.0 and 8.4, the large fixture) runs the same test; no figures are claimed for it here.
 
 ## 16. Sources
