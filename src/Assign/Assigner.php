@@ -93,6 +93,7 @@ final class Assigner {
 	 * @param string    $label      Set to the stored label.
 	 * @param int|null  $number     Set to the number taken.
 	 * @return string numbered, already or busy.
+	 * @throws \RuntimeException When the number meta was not stored.
 	 */
 	private function write( \WC_Order $order, string $prefix, int $min_digits, &$label, &$number ): string {
 		$number = $this->counter->take();
@@ -107,7 +108,28 @@ final class Assigner {
 		$order->update_meta_data( self::NUMBER_META, $number );
 		$order->update_meta_data( self::LABEL_META, $label );
 		$order->save_meta_data();
+		// Another plugin can refuse a meta write without an error; a number not stored is put back (F3).
+		if ( ! $this->was_stored( $order ) ) {
+			throw new \RuntimeException( 'The order number was not stored.' );
+		}
 		return self::NUMBERED;
+	}
+
+	/**
+	 * True when the number meta got a row id from the save. A refused write leaves it empty, with no query to find out.
+	 *
+	 * @param \WC_Order $order The order, just saved.
+	 * @return bool
+	 */
+	private function was_stored( \WC_Order $order ): bool {
+		// The stub gives get_meta() one parameter; WC_Data takes three.
+		// phpcs:ignore Squiz.Commenting.InlineComment.InvalidEndChar
+		// @phpstan-ignore arguments.count
+		foreach ( $order->get_meta( self::NUMBER_META, false ) as $meta ) {
+			$data = $meta->get_data();
+			return ! empty( $data['id'] );
+		}
+		return false;
 	}
 
 	/**
