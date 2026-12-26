@@ -106,7 +106,7 @@ class Storage {
 	}
 
 	/**
-	 * Returns every SQL statement $wpdb runs while $fn runs, in order.
+	 * Returns every SQL statement $wpdb runs while $callback runs, in order.
 	 *
 	 * @param callable $callback The code to watch.
 	 * @return string[]
