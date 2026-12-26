@@ -90,6 +90,14 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_script_is_served_from_assets_js_so_bin_check_lints_it() {
+		$this->as_role( 'shop_manager' );
+		SettingsScreen::enqueue( get_plugin_page_hookname( SettingsScreen::SLUG, 'woocommerce' ) );
+
+		$src = wp_scripts()->registered[ self::HANDLE ]->src;
+		$this->assertStringEndsWith( 'assets/js/settings-screen.js', $src );
+	}
+
 	public function test_render_prints_heading_and_root() {
 		ob_start();
 		SettingsScreen::render();

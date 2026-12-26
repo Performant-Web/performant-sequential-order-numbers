@@ -32,16 +32,17 @@ test.describe( 'Settings screen', () => {
 		await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/orders/${ orderId }`, params: { force: true } } );
 	} );
 
-	test( 'a new install shows the defaults and the hint', async ( { page, requestUtils } ) => {
-		const before = await settings( requestUtils );
-		test.skip( before.last_number > 0, 'the counter was raised by an earlier run on this site' );
+	test( 'shows the stored settings and the hint', async ( { page, requestUtils } ) => {
+		// Read the stored values rather than assume defaults: the counter is never lowered (SPEC §7), so an
+		// earlier run may have raised it. The defaults are proved by RoutesTest on a new site.
+		const stored = await settings( requestUtils );
 
 		await page.goto( SCREEN );
 		await expect( page.getByRole( 'heading', { name: 'Order Numbers', level: 1 } ) ).toBeVisible();
-		await expect( page.getByLabel( 'Prefix' ) ).toHaveValue( '' );
-		await expect( page.getByLabel( 'Next number' ) ).toHaveValue( '1' );
-		await expect( page.getByLabel( 'Minimum digits' ) ).toHaveValue( '1' );
-		await expect( page.locator( '#perfson-settings' ).getByText( `The highest WooCommerce order id on this site is ${ orderId }.` ) ).toBeVisible();
+		await expect( page.getByLabel( 'Prefix' ) ).toHaveValue( stored.prefix );
+		await expect( page.getByLabel( 'Next number' ) ).toHaveValue( String( stored.next_number ) );
+		await expect( page.getByLabel( 'Minimum digits' ) ).toHaveValue( String( stored.min_digits ) );
+		await expect( page.locator( '#perfson-settings' ).getByText( `The highest WooCommerce order id on this site is ${ stored.highest_order_id }.` ) ).toBeVisible();
 	} );
 
 	test( 'saves prefix, next number and minimum digits', async ( { page, requestUtils } ) => {
