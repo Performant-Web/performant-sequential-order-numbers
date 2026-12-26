@@ -295,7 +295,7 @@ Edge cases: a prefix with a trailing space or only digits; minimum digits 12 and
 ## 13. Privacy, security and outside connections
 
 - **External requests:** none. Never telemetry. Readme "External services": "This plugin makes no outside requests."
-- **Personal data stored:** none. The log lines hold the order number, the order id and the id of the user who deleted it. It is a user id, not a name or an email; the developer confirms whether WordPress's exporter and eraser need a row for it (§15, 7).
+- **Personal data stored:** none. The log lines hold the order number, the order id and the id of the user who deleted it. It is a user id, not a name or an email; no exporter or eraser row is registered for it (provisional, §15, 7).
 - **Capability and nonce:** the screen and the routes need `manage_woocommerce`; every write needs a nonce. Output escaped. The prefix is stored sanitised and escaped on output; the routes take numbers and short text, never URLs or code. Searches use prepared statements.
 
 ## 14. Install, upgrade, deactivate, uninstall
@@ -318,6 +318,7 @@ Install creates the options with the counter at 0, and schedules the nightly cle
    - **Answered (2026-12-25), WooCommerce 11.4.1:** `DisplayTest` calls `trigger()` on every core email and captures subject and body with `pre_wp_mail`. New order, cancelled, failed, processing, refunded and customer invoice show the stored label. The on-hold, completed and customer note emails (as their default templates render here) show no order number at all, so there is nothing to replace. Block-based emails were not switched on in this test; if WooCommerce enables them by default, the test is re-run with them.
    - The thank-you number is in the `checkout/thankyou.php` template, not the `woocommerce_thankyou` hook output; WooCommerce's order status note names no order number.
 7. Whether the stored user id in the deletion log needs a privacy exporter and eraser row: the developer checks against WordPress's guidance; no component waits.
+   - **Answered (2026-12-26), provisional (planner, 2026-12-25; Mike reviews at the release gate):** no personal-data exporter or eraser for the log. A `deleted` line stores the id of the user who deleted the order, never a name or an email, and is kept at most 365 days (§9 Data, `Log\EventLog`). The alternative, if Mike decides otherwise: register an exporter and an eraser that list, and blank `user_id` in, our log rows for the requested user.
 8. Which MySQL and MariaDB versions the transaction and lock-wait setting were tested on, and the wait limit of 5 seconds: the developer measures against the large fixture and the budgets in §10, which are starting points.
 
 ## 16. Sources

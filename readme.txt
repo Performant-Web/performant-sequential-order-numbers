@@ -18,3 +18,4 @@ Performant Sequential Order Numbers is in development and not yet released.
 = 0.1.0 =
 * In development.
 * Activation creates the settings, the log table and the nightly log clean-up, on each site of a network; uninstall removes them unless "keep" is ticked, and never the numbers stored on orders.
+* When a numbered order is permanently deleted, the log records "Number WEB-1042 was held by an order that was permanently deleted" with the id of the user who deleted it. Trashing an order writes nothing, and the number is never reused.
