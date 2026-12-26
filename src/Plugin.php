@@ -40,6 +40,7 @@ final class Plugin {
 		Rest\Routes::init();
 		Log\EventLog::init();
 		Admin\SettingsScreen::init();
+		Admin\Diagnostics::init();
 		Assign\Triggers::init();
 		Assign\Retry::init();
 		Display\NumberFilter::init();

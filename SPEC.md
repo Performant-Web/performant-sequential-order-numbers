@@ -206,6 +206,7 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | 15 | `Rest\Routes` | Read and save the settings | Rules, Counter |
 | 16 | `Lifecycle` | Install, upgrade and deactivate on each site: creates the options (the counter starts at the highest stored number on a reinstall) and the log table, runs migrations by `perfson_db_version`, schedules and removes the nightly clean-up; uninstall is `uninstall.php` | `$wpdb`, C5 |
 | 17 | `Log\EventLog` | The plugin's copy of CORE C6: writes and reads log lines; the nightly clean-up removes lines older than 365 days, then the oldest beyond 5,000 rows (500 per batch, 20 seconds a run) | `$wpdb`, Lifecycle |
+| 18 | `Admin\Diagnostics` | Builds the Copy diagnostics text (CORE C8) and the Site Health section | Status, EventLog |
 
 **Data.**
 

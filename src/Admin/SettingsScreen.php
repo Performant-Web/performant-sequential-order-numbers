@@ -66,6 +66,7 @@ final class SettingsScreen {
 		);
 		wp_enqueue_style( 'wp-components' );
 		wp_set_script_translations( self::HANDLE, 'performant-sequential-order-numbers' );
+		wp_add_inline_script( self::HANDLE, Diagnostics::script() );
 	}
 
 	/**
@@ -73,6 +74,8 @@ final class SettingsScreen {
 	 */
 	public static function render(): void {
 		echo '<div class="wrap"><h1>' . esc_html__( 'Order Numbers', 'performant-sequential-order-numbers' ) . '</h1>';
-		echo '<div id="perfson-settings"></div></div>';
+		echo '<div id="perfson-settings"></div>';
+		Diagnostics::render();
+		echo '</div>';
 	}
 }
