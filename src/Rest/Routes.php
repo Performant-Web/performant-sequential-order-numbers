@@ -7,6 +7,7 @@
 
 namespace Performant\SequentialOrderNumbers\Rest;
 
+use Performant\SequentialOrderNumbers\Admin\Status;
 use Performant\SequentialOrderNumbers\Counter\Counter;
 use Performant\SequentialOrderNumbers\Settings\Rules;
 use WP_Error;
@@ -147,6 +148,7 @@ final class Routes {
 			'keep_data'        => (bool) get_option( 'perfson_keep_data', false ),
 			'last_number'      => $last,
 			'highest_order_id' => self::highest_order_id(),
+			'status'           => ( new Status() )->read(),
 		);
 	}
 

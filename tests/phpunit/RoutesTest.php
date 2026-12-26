@@ -7,6 +7,7 @@
 
 namespace Performant\SequentialOrderNumbers\Tests;
 
+use Performant\SequentialOrderNumbers\Admin\Status;
 use Performant\SequentialOrderNumbers\Tests\Helpers\Storage;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -60,6 +61,9 @@ class RoutesTest extends WP_UnitTestCase {
 	public function test_get_on_a_new_site() {
 		$response = $this->request( 'GET' );
 		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertSame( ( new Status() )->read(), $data['status'] );
+		unset( $data['status'] );
 		$this->assertSame(
 			array(
 				'prefix'           => '',
@@ -69,8 +73,14 @@ class RoutesTest extends WP_UnitTestCase {
 				'last_number'      => 0,
 				'highest_order_id' => null,
 			),
-			$response->get_data()
+			$data
 		);
+	}
+
+	public function test_post_returns_the_status_with_the_new_next_number() {
+		$data = $this->request( 'POST', array( 'next_number' => 1001 ) )->get_data();
+		$this->assertSame( 1001, $data['status']['next_number'] );
+		$this->assertSame( ( new Status() )->read(), $data['status'] );
 	}
 
 	/**
@@ -176,7 +186,7 @@ class RoutesTest extends WP_UnitTestCase {
 		$this->assertSame( '', get_option( 'perfson_prefix' ) );
 	}
 
-	public function test_get_runs_at_most_six_queries() {
+	public function test_get_runs_at_most_ten_queries() {
 		global $wpdb;
 		// Warm what WordPress and WooCommerce load for every request; then make our own options cold.
 		$this->request( 'GET' );
@@ -185,6 +195,6 @@ class RoutesTest extends WP_UnitTestCase {
 		}
 		$before = $wpdb->num_queries;
 		$this->request( 'GET' );
-		$this->assertLessThanOrEqual( 6, $wpdb->num_queries - $before );
+		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 	}
 }

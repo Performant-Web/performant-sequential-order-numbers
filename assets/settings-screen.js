@@ -3,7 +3,7 @@
  */
 ( function ( wp ) {
 	const { createElement: el, useState, useEffect, useRef, createRoot, render } = wp.element;
-	const { TextControl, CheckboxControl, Button, Notice, Spinner } = wp.components;
+	const { TextControl, CheckboxControl, Button, Notice, Spinner, Card, CardHeader, CardBody } = wp.components;
 	const apiFetch = wp.apiFetch;
 	const { __, sprintf } = wp.i18n;
 
@@ -29,6 +29,70 @@
 
 	function errorText( error ) {
 		return ( error && error.message ) || __( 'Something went wrong. Try again.', DOMAIN );
+	}
+
+	function line( text ) {
+		return el( 'p', { style: { margin: '0 0 4px' } }, text );
+	}
+
+	function warningNotice( warning, gaveUp ) {
+		const orders = 'gave_up' === warning.code ? gaveUp : [];
+		return el(
+			Notice,
+			{ key: warning.code, status: 'red' === warning.level ? 'error' : 'warning', isDismissible: false },
+			el( 'p', null, warning.message ),
+			orders.length > 0 &&
+				el(
+					'ul',
+					null,
+					orders.map( ( order ) =>
+						el(
+							'li',
+							{ key: order.order_id },
+							/* translators: %d: order id. */
+							el( 'a', { href: order.edit_url }, sprintf( __( 'Order #%d', DOMAIN ), order.order_id ) )
+						)
+					)
+				),
+			el( 'p', null, warning.fix ),
+			el(
+				'p',
+				null,
+				el( 'a', { href: warning.learn_more, target: '_blank', rel: 'noopener noreferrer' }, __( 'Learn more', DOMAIN ) )
+			)
+		);
+	}
+
+	function StatusBlock( { status } ) {
+		const waiting = status.waiting_capped ? __( '500 or more', DOMAIN ) : String( status.waiting );
+		const storage = status.hpos ? __( 'HPOS', DOMAIN ) : __( 'posts (legacy)', DOMAIN );
+		const engine = status.engine || __( 'unknown', DOMAIN );
+		return el(
+			'div',
+			{ style: { maxWidth: '480px', marginTop: '24px' } },
+			el(
+				Card,
+				null,
+				el( CardHeader, null, el( 'strong', null, __( 'Status', DOMAIN ) ) ),
+				el(
+					CardBody,
+					null,
+					/* translators: %d: a number. */
+					line( sprintf( __( 'Last number given: %d', DOMAIN ), status.last_number ) ),
+					/* translators: %d: a number. */
+					line( sprintf( __( 'Next number: %d', DOMAIN ), status.next_number ) ),
+					/* translators: %s: a database storage engine. */
+					line( sprintf( __( 'Storage engine: %s', DOMAIN ), engine ) ),
+					/* translators: %s: HPOS or posts (legacy). */
+					line( sprintf( __( 'Order storage: %s', DOMAIN ), storage ) ),
+					/* translators: %s: a count. */
+					line( sprintf( __( 'Paid orders without a number: %s', DOMAIN ), waiting ) )
+				)
+			),
+			status.warnings.length
+				? status.warnings.map( ( warning ) => warningNotice( warning, status.gave_up ) )
+				: el( 'p', null, __( 'No problems found.', DOMAIN ) )
+		);
 	}
 
 	function Screen() {
@@ -91,8 +155,11 @@
 		}
 
 		return el(
-			'form',
-			{ onSubmit: save, style: { maxWidth: '480px' } },
+			wp.element.Fragment,
+			null,
+			el(
+				'form',
+				{ onSubmit: save, style: { maxWidth: '480px' } },
 			saveError && el( Notice, { status: 'error', isDismissible: false }, saveError ),
 			saved &&
 				el(
@@ -147,6 +214,8 @@
 				{ variant: 'primary', type: 'submit', isBusy: busy, disabled: busy, __next40pxDefaultSize: true },
 				__( 'Save', DOMAIN )
 			)
+			),
+			loaded.status && el( StatusBlock, { status: loaded.status } )
 		);
 	}
 
