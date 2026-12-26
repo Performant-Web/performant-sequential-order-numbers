@@ -43,6 +43,7 @@ final class Plugin {
 		Assign\Triggers::init();
 		Assign\Retry::init();
 		Display\NumberFilter::init();
+		Search\AdminSearch::init();
 
 		/**
 		 * Fires once the plugin has booted.
