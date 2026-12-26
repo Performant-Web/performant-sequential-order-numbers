@@ -35,6 +35,8 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		update_option( 'perfson_prefix', 'WEB-' );
 		update_option( 'admin_email', 'owner-secret@example.org' );
 		update_option( 'perfson_test_secret', 'hunter2-secret' );
+		// The table may be missing when this class runs alone: install() creates it (idempotent).
+		Lifecycle::install();
 		$wpdb->query( 'DELETE FROM `' . esc_sql( Lifecycle::table_name() ) . '`' );
 		$this->requests = 0;
 		add_filter(
@@ -66,6 +68,20 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'owner-secret@example.org', $text );
 		$this->assertStringNotContainsString( 'hunter2-secret', $text );
 		$this->assertSame( 0, $this->requests );
+	}
+
+	/**
+	 * A log message with line breaks stays on one line, so each entry is one line in the block.
+	 */
+	public function test_log_rows_are_one_line_each() {
+		$log = new EventLog();
+		$log->record( "test\nevent", "first line\nsecond line" );
+		$lines = explode( "\n", ( new Diagnostics() )->text() );
+		$rows  = array_values( array_filter( $lines, fn( $line ) => false !== strpos( $line, 'first line' ) ) );
+		$this->assertCount( 1, $rows );
+		$this->assertStringContainsString( 'first line second line', $rows[0] );
+		$this->assertStringContainsString( 'test event', $rows[0] );
+		$this->assertNotContains( 'second line', $lines );
 	}
 
 	/**

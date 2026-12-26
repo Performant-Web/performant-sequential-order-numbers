@@ -92,7 +92,8 @@ class Diagnostics {
 		$lines[] = '';
 		$lines[] = 'Log (newest first, UTC):';
 		foreach ( ( new EventLog() )->recent( self::LOG_LINES ) as $row ) {
-			$lines[] = $row['logged_at'] . ' | ' . $row['event'] . ' | ' . $row['message'];
+			// Cleaned like the other values: a line break in a logged message would split the entry across lines.
+			$lines[] = $row['logged_at'] . ' | ' . $this->clean( (string) $row['event'] ) . ' | ' . $this->clean( (string) $row['message'] );
 		}
 		return implode( "\n", $lines );
 	}
