@@ -85,7 +85,9 @@ function perfson_e2e_our_hooks( array $prefixes ): array {
 function perfson_e2e_our_routes(): array {
 	$found = array();
 	foreach ( rest_get_server()->get_routes() as $route => $endpoints ) {
-		$ours = str_starts_with( $route, '/performant-sequential-order-numbers/' );
+		// Core adds a read-only index for the namespace itself (`/performant-sequential-order-numbers/v1`); it is not ours.
+		$ours = str_starts_with( $route, '/performant-sequential-order-numbers/' )
+			&& ! preg_match( '#^/performant-sequential-order-numbers/v\d+$#', $route );
 		foreach ( $endpoints as $endpoint ) {
 			foreach ( array( 'callback', 'permission_callback' ) as $key ) {
 				$ours = $ours || ( isset( $endpoint[ $key ] ) && perfson_e2e_is_ours( $endpoint[ $key ] ) );
