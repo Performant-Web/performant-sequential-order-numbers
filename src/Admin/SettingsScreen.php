@@ -69,7 +69,7 @@ final class SettingsScreen {
 		}
 		wp_enqueue_script(
 			self::HANDLE,
-			plugins_url( 'assets/settings-screen.js', PERFSON_FILE ),
+			plugins_url( 'assets/js/settings-screen.js', PERFSON_FILE ),
 			array( 'wp-element', 'wp-components', 'wp-api-fetch', 'wp-i18n' ),
 			PERFSON_VERSION,
 			true
