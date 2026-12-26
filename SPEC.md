@@ -321,6 +321,7 @@ Install creates the options with the counter at 0, and schedules the nightly cle
 7. Whether the stored user id in the deletion log needs a privacy exporter and eraser row: the developer checks against WordPress's guidance; no component waits.
    - **Answered (2026-12-26), provisional (planner, 2026-12-25; Mike reviews at the release gate):** no personal-data exporter or eraser for the log. A `deleted` line stores the id of the user who deleted the order, never a name or an email, and is kept at most 365 days (§9 Data, `Log\EventLog`). The alternative, if Mike decides otherwise: register an exporter and an eraser that list, and blank `user_id` in, our log rows for the requested user.
 8. Which MySQL and MariaDB versions the transaction and lock-wait setting were tested on, and the wait limit of 5 seconds: the developer measures against the large fixture and the budgets in §10, which are starting points.
+   - **Answered (2026-12-26):** tested on MariaDB 10.11 (`mariadb:10.11` from `.dev.env`; server 10.11.20). `ParallelTest` starts 20 processes at one moment; the counter row was held at most 4.7 ms at the 95th percentile (nearest rank, the 19th of 20; measured in the test's worker as an upper bound), inside the 50 ms budget of §10. The transaction sets `innodb_lock_wait_timeout` to 5 and restores it (asserted by `CounterTest` and `TransactionTest`). The nightly matrix (MySQL 8.0 and 8.4, the large fixture) runs the same test; no figures are claimed for it here.
 
 ## 16. Sources
 

@@ -13,7 +13,7 @@ use Performant\SequentialOrderNumbers\Tests\Helpers\Storage;
 use WP_UnitTestCase;
 
 /**
- * Starts 20 PHP processes that each number one order.
+ * Starts 20 PHP processes that each number one order, and two processes one order.
  */
 class ParallelTest extends WP_UnitTestCase {
 
@@ -57,10 +57,62 @@ class ParallelTest extends WP_UnitTestCase {
 		}
 		$wpdb->query( 'COMMIT' ); // The children must see the orders and the counter.
 
+		$outputs = $this->run_workers( $this->order_ids );
+		$held    = array();
+		foreach ( $outputs as $output ) {
+			$parts  = explode( ' ', $output );
+			$held[] = (float) ( $parts[1] ?? -1 );
+			$this->assertSame( 'numbered', $parts[0], $output );
+		}
+
+		sort( $held );
+		$p95 = $held[ (int) ceil( 0.95 * count( $held ) ) - 1 ]; // Nearest rank: the 19th of 20.
+		fwrite( STDERR, sprintf( "\nCounter lock hold, p95 of %d: %s ms on %s\n", count( $held ), $p95, $wpdb->db_server_info() ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+		$this->assertLessThanOrEqual( 50, $p95, 'SPEC §10: the counter lock is held at most 50 ms at the 95th percentile.' );
+
+		$numbers = array();
+		foreach ( $this->order_ids as $id ) {
+			$numbers[] = (int) Storage::stored_meta( $id, '_perfson_number' )[0];
+		}
+		sort( $numbers );
+		$this->assertSame( range( 101, 100 + self::PROCESSES ), $numbers );
+		$this->assertSame( (string) ( 100 + self::PROCESSES ), Storage::stored_counter() );
+	}
+
+	/**
+	 * Two requests for one order: one numbers it, the other finds it numbered (F2).
+	 */
+	public function test_one_order_in_two_processes_gets_one_number() {
+		global $wpdb;
+		Storage::use_hpos( false );
+		delete_option( 'perfson_last_number' );
+		add_option( 'perfson_last_number', '100', '', 'no' );
+		$id                = Storage::create_order( 'processing' )->get_id();
+		$this->order_ids[] = $id;
+		$wpdb->query( 'COMMIT' );
+
+		$outcomes = array();
+		foreach ( $this->run_workers( array( $id, $id ) ) as $output ) {
+			$outcomes[] = explode( ' ', $output )[0];
+		}
+		sort( $outcomes );
+		$this->assertSame( array( 'already', 'numbered' ), $outcomes );
+		$this->assertCount( 1, Storage::stored_meta( $id, '_perfson_number' ) );
+		$this->assertCount( 1, Storage::stored_meta( $id, '_perfson_label' ) );
+		$this->assertSame( '101', Storage::stored_counter() );
+	}
+
+	/**
+	 * Starts one worker per order id at the same moment and returns their outputs.
+	 *
+	 * @param int[] $ids Order ids.
+	 * @return string[]
+	 */
+	private function run_workers( array $ids ): array {
 		$start     = microtime( true ) + 8;
 		$script    = __DIR__ . '/fixtures/parallel-worker.php';
 		$processes = array();
-		foreach ( $this->order_ids as $id ) {
+		foreach ( $ids as $id ) {
 			$pipes       = array();
 			$command     = array( PHP_BINARY, $script, (string) $id, (string) $start );
 			$descriptors = array(
@@ -75,14 +127,6 @@ class ParallelTest extends WP_UnitTestCase {
 			$outputs[] = trim( (string) stream_get_contents( $pair[1][1] ) ) . trim( (string) stream_get_contents( $pair[1][2] ) );
 			proc_close( $pair[0] );
 		}
-		$this->assertSame( array_fill( 0, self::PROCESSES, 'numbered' ), $outputs );
-
-		$numbers = array();
-		foreach ( $this->order_ids as $id ) {
-			$numbers[] = (int) Storage::stored_meta( $id, '_perfson_number' )[0];
-		}
-		sort( $numbers );
-		$this->assertSame( range( 101, 100 + self::PROCESSES ), $numbers );
-		$this->assertSame( (string) ( 100 + self::PROCESSES ), Storage::stored_counter() );
+		return $outputs;
 	}
 }
