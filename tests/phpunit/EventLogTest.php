@@ -70,12 +70,33 @@ class EventLogTest extends WP_UnitTestCase {
 	public function test_a_missing_table_gives_false_empty_and_no_warning() {
 		global $wpdb;
 		$wpdb->query( 'DROP TABLE IF EXISTS ' . Lifecycle::table_name() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-		$log = new EventLog();
+		$log     = new EventLog();
+		$notices = array();
+		$printed = '';
+		$before  = $this->suppress_state();
+		$shown   = $wpdb->show_errors( true );
 
-		$this->assertFalse( $log->record( 'busy', 'x' ) );
-		$this->assertSame( array(), $log->recent() );
-		$log->cleanup();
-		$this->assertTrue( true, 'No PHP warning: the test case turns one into a failure.' );
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- The test records any PHP warning to assert there is none.
+		set_error_handler(
+			static function ( $errno, $message ) use ( &$notices ) {
+				$notices[] = $message;
+				return true;
+			}
+		);
+		ob_start();
+		try {
+			$this->assertFalse( $log->record( 'busy', 'x' ) );
+			$this->assertSame( array(), $log->recent() );
+			$log->cleanup();
+		} finally {
+			$printed = (string) ob_get_clean();
+			restore_error_handler();
+			$wpdb->show_errors( $shown );
+		}
+
+		$this->assertSame( array(), $notices, 'EventLog raised a PHP warning or notice on a missing table.' );
+		$this->assertSame( '', $printed, 'wpdb printed its error instead of EventLog suppressing it.' );
+		$this->assertSame( $before, $this->suppress_state(), 'EventLog did not restore the suppress_errors value.' );
 	}
 
 	public function test_cleanup_removes_old_rows_then_keeps_the_newest_5000_in_batches_of_500() {
@@ -103,7 +124,19 @@ class EventLogTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_cleanup_is_hooked_to_the_nightly_event() {
-		$this->assertNotFalse( has_action( 'perfson_log_cleanup' ) );
+		$this->assertNotFalse( has_action( Lifecycle::CLEANUP_HOOK, array( EventLog::class, 'run_cleanup' ) ) );
+	}
+
+	/**
+	 * Read suppress_errors without changing it: the getter sets the flag, so put the old value back.
+	 *
+	 * @return bool
+	 */
+	private function suppress_state(): bool {
+		global $wpdb;
+		$state = (bool) $wpdb->suppress_errors();
+		$wpdb->suppress_errors( $state );
+		return $state;
 	}
 
 	public function count_deletes( $sql ) {
