@@ -25,9 +25,19 @@ final class SettingsScreen {
 	private static string $hook_suffix = '';
 
 	/**
-	 * Hook the screen.
+	 * Whether WooCommerce is loaded.
+	 *
+	 * @var bool
 	 */
-	public static function init(): void {
+	private static bool $woocommerce = true;
+
+	/**
+	 * Hook the screen.
+	 *
+	 * @param bool $woocommerce Whether WooCommerce is loaded; if not, the screen only says why it is empty.
+	 */
+	public static function init( bool $woocommerce = true ): void {
+		self::$woocommerce = $woocommerce;
 		add_action( 'admin_menu', array( self::class, 'add_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
 	}
@@ -54,7 +64,7 @@ final class SettingsScreen {
 	 * @param string $hook_suffix The current admin page's hook suffix.
 	 */
 	public static function enqueue( string $hook_suffix ): void {
-		if ( '' === self::$hook_suffix || $hook_suffix !== self::$hook_suffix ) {
+		if ( ! self::$woocommerce || '' === self::$hook_suffix || $hook_suffix !== self::$hook_suffix ) {
 			return;
 		}
 		wp_enqueue_script(
@@ -74,6 +84,10 @@ final class SettingsScreen {
 	 */
 	public static function render(): void {
 		echo '<div class="wrap"><h1>' . esc_html__( 'Order Numbers', 'performant-sequential-order-numbers' ) . '</h1>';
+		if ( ! self::$woocommerce ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'WooCommerce is not active. Order numbers are given and shown only while WooCommerce is active. Orders keep the numbers they already have.', 'performant-sequential-order-numbers' ) . '</p></div></div>';
+			return;
+		}
 		echo '<div id="perfson-settings"></div>';
 		Diagnostics::render();
 		echo '</div>';
