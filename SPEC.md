@@ -313,6 +313,7 @@ Install creates the options with the counter at 0, and schedules the nightly cle
      - after the `ROLLBACK` the counter and both meta values are as they were before the `UPDATE`.
      - The design in §9 stands. The test asserts these results, so a WooCommerce update that changes them fails the nightly run (§11).
 3. Whether the WooCommerce REST orders endpoint can search by a custom number without our own route. v0.1 only shows the number in `number`. The developer reports.
+   - **Answered (2026-12-26), WooCommerce 11.4.1: no, not by default.** `GET /wc/v3/orders?search=WEB-1042` returns 200 with no orders, on HPOS and on legacy storage, while a search by the WooCommerce id finds the order. `Search\AdminSearch` adds its keys only when `is_admin()`, and a REST request is not in the admin, so its filters are not attached there. With those two keys added, as in the admin, the same search returns the labelled order on both storages. A customer is refused with 401 or 403, the same with and without the keys. `RestOrdersSearchTest` pins these results. No route is added (§7).
 4. Search volumes for §5: measured after release.
 5. How to detect another plugin that also overrides `woocommerce_order_number` (the developer picks the check, and its wording on our screen).
 6. How WooCommerce 10's block-based emails read the order number: the developer tests every core email against F4.
