@@ -261,7 +261,7 @@ class EdgeCasesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Another plugin refuses the number meta: both values stored and the counter moved, or neither.
+	 * Another plugin refuses the number meta: nothing is stored and the taken number goes back (SPEC F3).
 	 */
 	public function test_refused_meta_write_never_takes_a_number_without_storing_it() {
 		Storage::use_hpos( false );
@@ -275,17 +275,9 @@ class EdgeCasesTest extends WP_UnitTestCase {
 		remove_filter( 'add_post_metadata', $refuse, 10 );
 		remove_filter( 'update_post_metadata', $refuse, 10 );
 
-		$id      = $order->get_id();
-		$number  = Storage::stored_meta( $id, '_perfson_number' );
-		$label   = Storage::stored_meta( $id, '_perfson_label' );
-		$counter = Storage::stored_counter();
-		if ( $number ) {
-			$this->assertSame( array( '7' ), $number );
-			$this->assertSame( array( 'WEB-0007' ), $label );
-			$this->assertSame( '7', $counter );
-		} else {
-			$this->assertSame( array(), $label, 'A label without a number.' );
-			$this->assertSame( '6', $counter, 'A number was taken and not stored.' );
-		}
+		$id = $order->get_id();
+		$this->assertSame( array(), Storage::stored_meta( $id, '_perfson_number' ), 'A number was stored though the write was refused.' );
+		$this->assertSame( array(), Storage::stored_meta( $id, '_perfson_label' ), 'A label without a number.' );
+		$this->assertSame( '6', Storage::stored_counter(), 'A number was taken and not put back.' );
 	}
 }
