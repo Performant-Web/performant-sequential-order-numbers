@@ -45,6 +45,7 @@ final class Plugin {
 		Assign\Retry::init();
 		Display\NumberFilter::init();
 		Search\AdminSearch::init();
+		Search\TrackingLookup::init();
 		Audit\DeletionWatch::init();
 
 		/**
