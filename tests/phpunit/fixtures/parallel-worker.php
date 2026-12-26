@@ -2,7 +2,8 @@
 /**
  * One process of ParallelTest: loads WordPress against the test database and numbers one order.
  *
- * Usage: php parallel-worker.php <order_id> <start_time>. Prints the outcome of assign().
+ * Usage: php parallel-worker.php <order_id> <start_time>. Prints the outcome of assign() and the
+ * milliseconds the counter row was held (an upper bound: from the first query after the counter UPDATE to the return of assign()).
  *
  * @package Performant\SequentialOrderNumbers
  */
@@ -31,5 +32,24 @@ while ( microtime( true ) < $perfson_start ) {
 	usleep( 200 );
 }
 
-$perfson_order = wc_get_order( (int) $argv[1] );
-echo ( new Performant\SequentialOrderNumbers\Assign\Assigner() )->assign( $perfson_order );
+// Measured here, never in product code.
+$perfson_taken = null;
+add_filter(
+	'query',
+	static function ( $query ) use ( &$perfson_taken ) {
+		if ( null === $perfson_taken ) {
+			$perfson_taken = false; // Armed by the counter UPDATE below.
+		}
+		if ( false === $perfson_taken && false !== strpos( $query, 'UPDATE' ) && false !== strpos( $query, 'perfson_last_number' ) ) {
+			$perfson_taken = 0; // The next call is the first one after the UPDATE.
+		} elseif ( 0 === $perfson_taken ) {
+			$perfson_taken = microtime( true );
+		}
+		return $query;
+	}
+);
+
+$perfson_order   = wc_get_order( (int) $argv[1] );
+$perfson_outcome = ( new Performant\SequentialOrderNumbers\Assign\Assigner() )->assign( $perfson_order );
+$perfson_held    = $perfson_taken ? round( ( microtime( true ) - $perfson_taken ) * 1000, 1 ) : 0;
+echo $perfson_outcome . ' ' . $perfson_held;
