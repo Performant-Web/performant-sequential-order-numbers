@@ -1,7 +1,9 @@
 # Roadmap
 
-**Now: v0.1** (the free scope in SPEC §7, and every **v0.1** row of the parity table in SPEC §4). The planner fills this repo's queue with `ready` issues from SPEC.md; the developer takes the highest-priority, then oldest, pickable one (factory DECISIONS rows 90, 94 and 108).
+**Now: v0.1** (the free scope in SPEC §7, and every **v0.1** row of the parity table in SPEC §4), then **v0.2** (the **v0.2** scope table in SPEC §7 and the **v0.2** rows in SPEC §4). v0.2 issues do not wait for a v0.1 release. The planner fills this repo's queue with `ready` issues from SPEC.md; the developer takes the highest-priority, then oldest, pickable one (factory DECISIONS rows 90, 94 and 108).
 
 **Build order:** Milestone 1: the transaction test that answers §15 question 2, then `Lifecycle`, `Counter\Counter`, `Counter\Transaction`, `Settings\Rules`, `Format\Label` and the settings screen (F1, F6, F7). Milestone 2: `Assign\Eligibility`, `Assign\Assigner`, `Assign\Triggers`, `Assign\Retry` (F2, F3). Milestone 3: `Display\NumberFilter`, `Search\AdminSearch`, `Search\TrackingLookup` (F4, F5). Milestone 4: `Audit\DeletionWatch`, `Admin\Status`, `Rest\Routes`, Copy diagnostics, the multisite and uninstall suites (F8, F9, F10).
 
-**Next:** feedback from the first users, then the **later** rows of the parity table, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
+**v0.2 build order** (after the v0.1 milestones): Milestone 5: `Settings\Rules` and `Rest\Routes` take the four new settings, and the suffix in `Format\Label` (F11). Milestone 6: `Format\DateStamp` and the date in `Format\Label` (F12). Milestone 7: the increment in `Counter\Counter`, with the parallel and rollback tests at increment 5 (F13). Milestone 8: `Format\Preview`, the preview on the settings screen, the upgrade test from v0.1 data (F14).
+
+**Next:** feedback from the first users, a decision from Mike on reset by year, month or day (it lowers the counter, SPEC §6), then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
