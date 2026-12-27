@@ -58,8 +58,10 @@ final class Assigner {
 	 * @throws \RuntimeException Never leaves this method: every failure inside is caught and answered with failed.
 	 */
 	public function assign( \WC_Order $order ): string {
+		// Read before the transaction opens, with the prefix: the settings add no query inside it.
 		$prefix     = (string) get_option( 'perfson_prefix', '' );
 		$min_digits = (int) get_option( 'perfson_min_digits', 1 );
+		$suffix     = (string) get_option( 'perfson_suffix', '' );
 
 		$started = false;
 		try {
@@ -67,7 +69,7 @@ final class Assigner {
 			if ( ! $started ) {
 				return self::FAILED;
 			}
-			$outcome = $this->write( $order, $prefix, $min_digits, $label, $number );
+			$outcome = $this->write( $order, $prefix, $min_digits, $suffix, $label, $number );
 			if ( self::NUMBERED !== $outcome ) {
 				$this->transaction->rollback();
 				return $outcome;
@@ -90,12 +92,13 @@ final class Assigner {
 	 * @param \WC_Order $order      The order.
 	 * @param string    $prefix     The prefix.
 	 * @param int       $min_digits Minimum digits.
+	 * @param string    $suffix     The suffix; empty for none.
 	 * @param string    $label      Set to the stored label.
 	 * @param int|null  $number     Set to the number taken.
 	 * @return string numbered, already or busy.
 	 * @throws \RuntimeException When the number meta was not stored.
 	 */
-	private function write( \WC_Order $order, string $prefix, int $min_digits, &$label, &$number ): string {
+	private function write( \WC_Order $order, string $prefix, int $min_digits, string $suffix, &$label, &$number ): string {
 		$number = $this->counter->take();
 		if ( null === $number ) {
 			return self::BUSY;
@@ -104,7 +107,7 @@ final class Assigner {
 		if ( $this->has_number( $order->get_id() ) ) {
 			return self::ALREADY;
 		}
-		$label = (string) apply_filters( 'perfson_label', Label::build( $prefix, $number, $min_digits ), $number, $order );
+		$label = (string) apply_filters( 'perfson_label', Label::build( $prefix, $number, $min_digits, $suffix ), $number, $order );
 		$order->update_meta_data( self::NUMBER_META, $number );
 		$order->update_meta_data( self::LABEL_META, $label );
 		$order->save_meta_data();

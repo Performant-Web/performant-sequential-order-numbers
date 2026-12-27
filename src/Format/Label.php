@@ -18,9 +18,10 @@ final class Label {
 	 * @param string $prefix     The prefix, already validated.
 	 * @param int    $number     The order number.
 	 * @param int    $min_digits Minimum number of digits, 1 to 12.
+	 * @param string $suffix     The suffix after the number, already validated; empty for none (v0.1 labels).
 	 * @return string
 	 */
-	public static function build( string $prefix, int $number, int $min_digits ): string {
-		return $prefix . str_pad( (string) $number, $min_digits, '0', STR_PAD_LEFT );
+	public static function build( string $prefix, int $number, int $min_digits, string $suffix = '' ): string {
+		return $prefix . str_pad( (string) $number, $min_digits, '0', STR_PAD_LEFT ) . $suffix;
 	}
 }
