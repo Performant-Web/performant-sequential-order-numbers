@@ -13,6 +13,7 @@
 	} = wp.element;
 	const {
 		TextControl,
+		SelectControl,
 		CheckboxControl,
 		Button,
 		Notice,
@@ -29,6 +30,10 @@
 	function toForm( data ) {
 		return {
 			prefix: data.prefix,
+			suffix: data.suffix,
+			date_format: data.date_format,
+			date_separator: data.date_separator,
+			increment: String( data.increment ),
 			next_number: String( data.next_number ),
 			min_digits: String( data.min_digits ),
 			keep_data: !! data.keep_data,
@@ -50,6 +55,35 @@
 			),
 			highestId
 		);
+	}
+
+	function options( pairs ) {
+		return pairs.map( ( pair ) => ( {
+			label: pair[ 0 ],
+			value: pair[ 1 ],
+		} ) );
+	}
+
+	function dateOptions() {
+		return options( [
+			[ __( 'None', 'performant-sequential-order-numbers' ), 'none' ],
+			[ 'YYYY', 'Y' ],
+			[ 'YY', 'y' ],
+			[ 'YYYYMM', 'Ym' ],
+			[ 'YYMM', 'ym' ],
+			[ 'YYYYMMDD', 'Ymd' ],
+			[ 'YYMMDD', 'ymd' ],
+		] );
+	}
+
+	function separatorOptions() {
+		return options( [
+			[ __( 'None', 'performant-sequential-order-numbers' ), '' ],
+			[ '-', '-' ],
+			[ '_', '_' ],
+			[ '/', '/' ],
+			[ '.', '.' ],
+		] );
 	}
 
 	function errorText( error ) {
@@ -217,6 +251,10 @@
 		const [ busy, setBusy ] = useState( false );
 		const fields = {
 			prefix: useRef(),
+			suffix: useRef(),
+			date_format: useRef(),
+			date_separator: useRef(),
+			increment: useRef(),
 			next_number: useRef(),
 			min_digits: useRef(),
 		};
@@ -244,7 +282,12 @@
 			setBusy( true );
 			setSaved( false );
 			setSaveError( null );
-			apiFetch( { path: PATH, method: 'POST', data: form } )
+			// An untouched Next number is "no change": a new increment would make the shown number too low.
+			const body = Object.assign( {}, form );
+			if ( body.next_number === String( loaded.next_number ) ) {
+				delete body.next_number;
+			}
+			apiFetch( { path: PATH, method: 'POST', data: body } )
 				.then( ( data ) => {
 					setLoaded( data );
 					setForm( toForm( data ) );
@@ -320,6 +363,50 @@
 				el( 'br' ),
 				el( TextControl, {
 					label: __(
+						'Suffix',
+						'performant-sequential-order-numbers'
+					),
+					value: form.suffix,
+					onChange: set( 'suffix' ),
+					ref: fields.suffix,
+					help: __(
+						'Orders that already have a number keep it. A new suffix is used for orders numbered after you save.',
+						'performant-sequential-order-numbers'
+					),
+					__nextHasNoMarginBottom: true,
+					__next40pxDefaultSize: true,
+				} ),
+				el( 'br' ),
+				el( SelectControl, {
+					label: __( 'Date', 'performant-sequential-order-numbers' ),
+					value: form.date_format,
+					options: dateOptions(),
+					onChange: set( 'date_format' ),
+					ref: fields.date_format,
+					help: __(
+						'The date is the day the number is given.',
+						'performant-sequential-order-numbers'
+					),
+					__nextHasNoMarginBottom: true,
+					__next40pxDefaultSize: true,
+				} ),
+				el( 'br' ),
+				el( SelectControl, {
+					label: __(
+						'Separator',
+						'performant-sequential-order-numbers'
+					),
+					value: form.date_separator,
+					options: separatorOptions(),
+					onChange: set( 'date_separator' ),
+					ref: fields.date_separator,
+					disabled: 'none' === form.date_format,
+					__nextHasNoMarginBottom: true,
+					__next40pxDefaultSize: true,
+				} ),
+				el( 'br' ),
+				el( TextControl, {
+					label: __(
 						'Next number',
 						'performant-sequential-order-numbers'
 					),
@@ -343,6 +430,23 @@
 					inputMode: 'numeric',
 					help: __(
 						'Numbers shorter than this get leading zeros. Example: 7 with 4 digits shows as 0007.',
+						'performant-sequential-order-numbers'
+					),
+					__nextHasNoMarginBottom: true,
+					__next40pxDefaultSize: true,
+				} ),
+				el( 'br' ),
+				el( TextControl, {
+					label: __(
+						'Increment',
+						'performant-sequential-order-numbers'
+					),
+					value: form.increment,
+					onChange: set( 'increment' ),
+					ref: fields.increment,
+					inputMode: 'numeric',
+					help: __(
+						"Each order's number is this much higher than the one before. Orders that already have a number keep it.",
 						'performant-sequential-order-numbers'
 					),
 					__nextHasNoMarginBottom: true,

@@ -75,4 +75,33 @@ test.describe( 'Settings screen', () => {
 		await expect( field ).toHaveValue( '1040' );
 		await expect( field ).toBeFocused();
 	} );
+
+	test( 'saves suffix, date, separator and increment, and refuses a bad suffix', async ( { page, requestUtils } ) => {
+		const screen = page.locator( '#perfson-settings' );
+		await page.goto( SCREEN );
+		const separator = page.getByLabel( 'Separator' );
+		// Separator does nothing without a date (SPEC F12), so it is disabled.
+		await page.getByLabel( 'Date' ).selectOption( 'none' );
+		await expect( separator ).toBeDisabled();
+
+		await page.getByLabel( 'Suffix' ).fill( '-W' );
+		await page.getByLabel( 'Date' ).selectOption( { label: 'YYYYMM' } );
+		await separator.selectOption( { label: '-' } );
+		await page.getByLabel( 'Increment' ).fill( '10' );
+		await page.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( screen.getByText( 'Settings saved.' ) ).toBeVisible();
+
+		await page.reload();
+		await expect( page.getByLabel( 'Suffix' ) ).toHaveValue( '-W' );
+		await expect( page.getByLabel( 'Date' ) ).toHaveValue( 'Ym' );
+		await expect( separator ).toHaveValue( '-' );
+		await expect( page.getByLabel( 'Increment' ) ).toHaveValue( '10' );
+
+		await page.getByLabel( 'Suffix' ).fill( 'W<' );
+		await page.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( screen.getByText( 'The suffix can only use letters, digits, spaces and - _ / . #' ) ).toBeVisible();
+		await expect( page.getByLabel( 'Suffix' ) ).toBeFocused();
+
+		await saveSettings( requestUtils, { suffix: '', date_format: 'none', date_separator: '', increment: 1 } );
+	} );
 } );
