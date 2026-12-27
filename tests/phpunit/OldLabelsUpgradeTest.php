@@ -44,9 +44,12 @@ class OldLabelsUpgradeTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		// The log table must be a real one (SHOW TABLES doesn't list temporary tables); the HPOS tables stay temporary.
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		Lifecycle::install(); // The table.
+		Lifecycle::install();
+		add_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		add_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		$this->clear_options();
 		do_action( 'rest_api_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals
 	}
@@ -138,9 +141,8 @@ class OldLabelsUpgradeTest extends WP_UnitTestCase {
 	}
 
 	private function clear_options(): void {
-		global $wpdb;
-		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'perfson\\_%'" );
-		$wpdb->query( 'COMMIT' );
-		wp_cache_flush();
+		foreach ( array( 'db_version', 'last_number', 'prefix', 'min_digits', 'keep_data', 'suffix', 'date_format', 'date_separator', 'increment' ) as $name ) {
+			delete_option( "perfson_$name" );
+		}
 	}
 }
