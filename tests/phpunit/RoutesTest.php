@@ -64,6 +64,8 @@ class RoutesTest extends WP_UnitTestCase {
 		$data = $response->get_data();
 		$this->assertSame( ( new Status() )->read(), $data['status'] );
 		unset( $data['status'] );
+		$this->assertSame( '1', $data['preview'] );
+		unset( $data['preview'] );
 		$this->assertSame(
 			array(
 				'prefix'           => '',
@@ -301,5 +303,53 @@ class RoutesTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( 1050, $this->counter() );
+	}
+
+	private function get_with( array $args ) {
+		$request = new WP_REST_Request( 'GET', self::ROUTE );
+		$request->set_query_params( $args );
+		return rest_do_request( $request );
+	}
+
+	public function test_get_returns_the_preview_and_writes_nothing() {
+		update_option( 'perfson_last_number', '6' );
+		global $wpdb;
+		$wpdb->queries = array();
+		$data          = $this->request( 'GET' )->get_data();
+		$writes        = array_filter( $wpdb->queries, static fn( $q ) => 1 === preg_match( '/^\s*(UPDATE|INSERT)/i', $q[0] ) );
+
+		$this->assertSame( '7', $data['preview'] );
+		$this->assertSame( '6', (string) get_option( 'perfson_last_number' ) );
+		$this->assertSame( array(), array_values( $writes ) );
+		$this->assertArrayNotHasKey( 'preview_unsaved', $data );
+	}
+
+	public function test_get_with_a_suffix_previews_it_and_saves_nothing() {
+		$data = $this->get_with( array( 'suffix' => '-X' ) )->get_data();
+
+		$this->assertStringEndsWith( '-X', $data['preview_unsaved'] );
+		$this->assertSame( array(), (array) $data['preview_errors'] );
+		$this->assertFalse( get_option( 'perfson_suffix' ) );
+	}
+
+	public function test_get_with_an_invalid_suffix_returns_the_error() {
+		$response = $this->get_with( array( 'suffix' => 'W<' ) );
+		$data     = $response->get_data();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertNull( $data['preview_unsaved'] );
+		$this->assertSame( 'The suffix can only use letters, digits, spaces and - _ / . #', ( (array) $data['preview_errors'] )['suffix'] );
+	}
+
+	public function test_get_preview_is_forbidden_for_a_customer() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
+		$this->assertSame( 403, $this->get_with( array( 'suffix' => '-X' ) )->get_status() );
+	}
+
+	public function test_get_with_the_preview_stays_within_10_queries() {
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$this->get_with( array( 'suffix' => '-X' ) );
+		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 	}
 }
