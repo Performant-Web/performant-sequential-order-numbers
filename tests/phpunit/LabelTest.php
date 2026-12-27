@@ -71,4 +71,12 @@ class LabelTest extends WP_UnitTestCase {
 			array( 'WEB-', 7, 4, '', 'WEB-0007' ),
 		);
 	}
+
+	/**
+	 * The date text goes between the prefix and the number (SPEC F12).
+	 */
+	public function test_label_with_a_date() {
+		$this->assertSame( 'WEB-202612-0007', Label::build( 'WEB-', 7, 4, '', '202612-' ) );
+		$this->assertSame( 'WEB-202612-0007-W', Label::build( 'WEB-', 7, 4, '-W', '202612-' ) );
+	}
 }

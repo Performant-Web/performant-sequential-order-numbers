@@ -280,6 +280,22 @@ class AssignerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The same budget with a date and a separator set: reading them adds no query inside the transaction.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_query_count_with_a_date( bool $hpos ) {
+		update_option( 'perfson_date_format', 'Ym' );
+		update_option( 'perfson_date_separator', '-' );
+		$ours = $this->numbering_queries( $this->order( $hpos ) )['ours'];
+		delete_option( 'perfson_date_format' );
+		delete_option( 'perfson_date_separator' );
+
+		$this->assertLessThanOrEqual( 9, count( $ours ), implode( "\n", $ours ) );
+	}
+
+	/**
 	 * The same budget when the order was last modified in an earlier second.
 	 *
 	 * On HPOS, WooCommerce then saves the order itself after a meta write, to touch its modified date. Those
@@ -315,6 +331,8 @@ class AssignerTest extends WP_UnitTestCase {
 		get_option( 'perfson_prefix' );
 		get_option( 'perfson_min_digits' );
 		get_option( 'perfson_suffix', '' );
+		get_option( 'perfson_date_format', 'none' );
+		get_option( 'perfson_date_separator', '' );
 
 		$begin = static function () {
 			Storage::mark( 'save begins' );

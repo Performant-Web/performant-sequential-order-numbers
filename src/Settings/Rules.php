@@ -14,6 +14,11 @@ use WP_Error;
  */
 final class Rules {
 
+	/**
+	 * The date formats for the label (SPEC F12), as wp_date() formats; none is not in the list.
+	 */
+	public const DATE_FORMATS = array( 'Y', 'y', 'Ym', 'ym', 'Ymd', 'ymd' );
+
 	private const MAX_PREFIX_LENGTH = 20;
 
 	private const PREFIX_PATTERN = '/^[\p{L}0-9 \-_\/.#]*$/u';

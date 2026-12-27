@@ -10,6 +10,7 @@ namespace Performant\SequentialOrderNumbers\Assign;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\SequentialOrderNumbers\Counter\Counter;
 use Performant\SequentialOrderNumbers\Counter\Transaction;
+use Performant\SequentialOrderNumbers\Format\DateStamp;
 use Performant\SequentialOrderNumbers\Format\Label;
 
 /**
@@ -40,12 +41,23 @@ final class Assigner {
 	private $transaction;
 
 	/**
+	 * Returns the Unix time the number is given at.
+	 *
+	 * @var \Closure
+	 */
+	private $now;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Counter|null     $counter     The counter; the default one when null.
 	 * @param Transaction|null $transaction The transaction; one with the 5 second wait when null.
+	 * @param \Closure|null    $now         Returns a Unix timestamp; time() when null (a test seam).
 	 */
-	public function __construct( ?Counter $counter = null, ?Transaction $transaction = null ) {
+	public function __construct( ?Counter $counter = null, ?Transaction $transaction = null, ?\Closure $now = null ) {
+		$this->now         = $now ?? static function (): int {
+			return time();
+		};
 		$this->counter     = $counter ?? new Counter();
 		$this->transaction = $transaction ?? new Transaction();
 	}
@@ -62,6 +74,8 @@ final class Assigner {
 		$prefix     = (string) get_option( 'perfson_prefix', '' );
 		$min_digits = (int) get_option( 'perfson_min_digits', 1 );
 		$suffix     = (string) get_option( 'perfson_suffix', '' );
+		// The date text is made here, before the transaction opens, even if the lock wait crosses midnight (F12).
+		$date = DateStamp::text( (string) get_option( 'perfson_date_format', 'none' ), (string) get_option( 'perfson_date_separator', '' ), (int) ( $this->now )() );
 
 		$started = false;
 		try {
@@ -69,7 +83,7 @@ final class Assigner {
 			if ( ! $started ) {
 				return self::FAILED;
 			}
-			$outcome = $this->write( $order, $prefix, $min_digits, $suffix, $label, $number );
+			$outcome = $this->write( $order, array( $prefix, $min_digits, $suffix, $date ), $label, $number );
 			if ( self::NUMBERED !== $outcome ) {
 				$this->transaction->rollback();
 				return $outcome;
@@ -89,16 +103,14 @@ final class Assigner {
 	/**
 	 * Steps 3 to 6 of "How a number is given", inside the open transaction.
 	 *
-	 * @param \WC_Order $order      The order.
-	 * @param string    $prefix     The prefix.
-	 * @param int       $min_digits Minimum digits.
-	 * @param string    $suffix     The suffix; empty for none.
-	 * @param string    $label      Set to the stored label.
-	 * @param int|null  $number     Set to the number taken.
+	 * @param \WC_Order                                      $order  The order.
+	 * @param array{0: string, 1: int, 2: string, 3: string} $parts  The prefix, the minimum digits, the suffix and the date text.
+	 * @param string                                         $label  Set to the stored label.
+	 * @param int|null                                       $number Set to the number taken.
 	 * @return string numbered, already or busy.
 	 * @throws \RuntimeException When the number meta was not stored.
 	 */
-	private function write( \WC_Order $order, string $prefix, int $min_digits, string $suffix, &$label, &$number ): string {
+	private function write( \WC_Order $order, array $parts, &$label, &$number ): string {
 		$number = $this->counter->take();
 		if ( null === $number ) {
 			return self::BUSY;
@@ -107,7 +119,7 @@ final class Assigner {
 		if ( $this->has_number( $order->get_id() ) ) {
 			return self::ALREADY;
 		}
-		$label = (string) apply_filters( 'perfson_label', Label::build( $prefix, $number, $min_digits, $suffix ), $number, $order );
+		$label = (string) apply_filters( 'perfson_label', Label::build( $parts[0], $number, $parts[1], $parts[2], $parts[3] ), $number, $order );
 		$order->update_meta_data( self::NUMBER_META, $number );
 		$order->update_meta_data( self::LABEL_META, $label );
 		$order->save_meta_data();
