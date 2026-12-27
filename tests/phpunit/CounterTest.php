@@ -10,6 +10,7 @@
 namespace Performant\SequentialOrderNumbers\Tests;
 
 use Performant\SequentialOrderNumbers\Counter\Counter;
+use Performant\SequentialOrderNumbers\Counter\TooLongException;
 use Performant\SequentialOrderNumbers\Counter\Transaction;
 use WP_UnitTestCase;
 
@@ -45,6 +46,36 @@ class CounterTest extends WP_UnitTestCase {
 		$counter = new Counter();
 		$this->assertSame( 7, $counter->take() );
 		$this->assertSame( 7, $counter->last() );
+	}
+
+	public function test_take_goes_up_by_the_increment() {
+		$this->set_counter( '1050' );
+		$this->assertSame( 1060, ( new Counter() )->take( 10 ) );
+		$this->assertSame( '1060', $this->stored() );
+		$this->assertSame( 1061, ( new Counter() )->take() );
+	}
+
+	public function test_take_refuses_a_number_longer_than_15_digits() {
+		$this->set_counter( '999999999999994' );
+		$counter = new Counter();
+		$this->assertSame( 999999999999999, $counter->take( 5 ) );
+		$this->expectException( TooLongException::class );
+		try {
+			$counter->take( 1 );
+		} finally {
+			$this->assertSame( '999999999999999', $this->stored() );
+		}
+	}
+
+	public function test_take_refuses_an_increment_outside_1_to_100() {
+		foreach ( array( 0, 101 ) as $bad ) {
+			try {
+				( new Counter() )->take( $bad );
+				$this->fail( 'Expected an exception for ' . $bad );
+			} catch ( \InvalidArgumentException $e ) {
+				$this->assertSame( '0', $this->stored() );
+			}
+		}
 	}
 
 	public function test_take_has_no_exponent_at_15_digits() {

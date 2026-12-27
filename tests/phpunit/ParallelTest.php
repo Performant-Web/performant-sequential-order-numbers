@@ -30,6 +30,9 @@ class ParallelTest extends WP_UnitTestCase {
 	 * Removes the committed orders and options.
 	 */
 	public function tear_down() {
+		global $wpdb;
+		delete_option( 'perfson_increment' );
+		$wpdb->query( 'COMMIT' ); // The workers of the next test must not see this test's increment.
 		foreach ( $this->order_ids as $id ) {
 			$order = wc_get_order( $id );
 			if ( $order ) {
@@ -38,6 +41,7 @@ class ParallelTest extends WP_UnitTestCase {
 		}
 		delete_option( 'perfson_last_number' );
 		delete_option( 'perfson_prefix' );
+		delete_option( 'perfson_increment' );
 		delete_option( 'perfson_min_digits' );
 		Storage::restore();
 		parent::tear_down();
@@ -77,6 +81,32 @@ class ParallelTest extends WP_UnitTestCase {
 		sort( $numbers );
 		$this->assertSame( range( 101, 100 + self::PROCESSES ), $numbers );
 		$this->assertSame( (string) ( 100 + self::PROCESSES ), Storage::stored_counter() );
+	}
+
+	/**
+	 * Increment 5: 20 different numbers, each 5 apart.
+	 */
+	public function test_twenty_processes_at_increment_5_get_numbers_5_apart() {
+		global $wpdb;
+		Storage::use_hpos( false );
+		delete_option( 'perfson_last_number' );
+		add_option( 'perfson_last_number', '100', '', 'no' );
+		update_option( 'perfson_increment', 5 );
+		for ( $i = 0; $i < self::PROCESSES; $i++ ) {
+			$this->order_ids[] = Storage::create_order( 'processing' )->get_id();
+		}
+		$wpdb->query( 'COMMIT' );
+
+		foreach ( $this->run_workers( $this->order_ids ) as $output ) {
+			$this->assertSame( 'numbered', explode( ' ', $output )[0], $output );
+		}
+		$numbers = array();
+		foreach ( $this->order_ids as $id ) {
+			$numbers[] = (int) Storage::stored_meta( $id, '_perfson_number' )[0];
+		}
+		sort( $numbers );
+		$this->assertSame( range( 105, 200, 5 ), $numbers );
+		$this->assertSame( '200', Storage::stored_counter() );
 	}
 
 	/**

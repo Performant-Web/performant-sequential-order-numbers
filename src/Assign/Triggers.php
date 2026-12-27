@@ -86,6 +86,8 @@ final class Triggers {
 		$result               = ( new Assigner() )->assign( $order );
 		if ( Assigner::BUSY === $result || Assigner::FAILED === $result ) {
 			Retry::schedule_first( $order, $result );
+		} elseif ( Assigner::TOO_LONG === $result ) {
+			Retry::log_too_long( $id );
 		}
 	}
 }

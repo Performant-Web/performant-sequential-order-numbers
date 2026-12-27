@@ -20,15 +20,21 @@ final class Counter {
 	/**
 	 * Takes the next number. Call inside a Transaction: the UPDATE holds the row lock until commit.
 	 *
+	 * @param int $increment How much the counter goes up, 1 to 100.
 	 * @return int|null The number, or null when the lock wait limit passed.
+	 * @throws \InvalidArgumentException When the increment is outside 1 to 100.
+	 * @throws TooLongException When the counter plus the increment is longer than 15 digits.
 	 * @throws \RuntimeException When the counter row is missing or the database fails.
 	 */
-	public function take(): ?int {
+	public function take( int $increment = 1 ): ?int {
 		global $wpdb;
+		if ( $increment < 1 || $increment > 100 ) {
+			throw new \InvalidArgumentException( 'The increment must be from 1 to 100.' );
+		}
 		$this->forget();
 		$suppress = $wpdb->suppress_errors( true );
 		try {
-			$changed = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET option_value = CAST(option_value AS UNSIGNED) + 1 WHERE option_name = %s', $wpdb->options, self::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$changed = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET option_value = CAST(option_value AS UNSIGNED) + %d WHERE option_name = %s AND CAST(option_value AS UNSIGNED) + %d <= %d', $wpdb->options, $increment, self::OPTION, $increment, self::MAX ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$error   = $wpdb->last_error;
 			$value   = ( false === $changed || 0 === $changed ) ? null : $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		} finally {
@@ -42,10 +48,26 @@ final class Counter {
 			}
 			throw new \RuntimeException( 'Could not take the next order number: ' . esc_html( $error ) );
 		}
+		if ( 0 === $changed ) {
+			// Not changed: either the number would be too long, or there is no row at all.
+			if ( null !== $this->stored() ) {
+				throw new TooLongException( 'The next order number is too long.' );
+			}
+		}
 		if ( 0 === $changed || null === $value ) {
 			throw new \RuntimeException( 'The order number counter is missing.' );
 		}
 		return (int) $value;
+	}
+
+	/**
+	 * The raw counter row, or null when it is missing.
+	 *
+	 * @return string|null
+	 */
+	private function stored(): ?string {
+		global $wpdb;
+		return $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**

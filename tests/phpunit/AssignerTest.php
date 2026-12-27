@@ -187,6 +187,43 @@ class AssignerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * F13: with increment 5 a failure restores the counter and the next order gets the number that failed.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_a_failure_rolls_back_at_increment_5( bool $hpos ) {
+		update_option( 'perfson_increment', 5 );
+		$order = $this->order( $hpos );
+		$throw = static function () {
+			throw new \RuntimeException( 'No.' );
+		};
+		add_filter( 'perfson_label', $throw );
+		$this->assertSame( 'failed', ( new Assigner() )->assign( $order ) );
+		remove_filter( 'perfson_label', $throw );
+		$this->assertSame( '6', Storage::stored_counter() );
+
+		$next = $this->order( $hpos );
+		( new Assigner() )->assign( $next );
+		$this->assertSame( array( '11' ), Storage::stored_meta( $next->get_id(), '_perfson_number' ) );
+		delete_option( 'perfson_increment' );
+	}
+
+	/**
+	 * The budget holds with an increment set.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_query_count_with_an_increment( bool $hpos ) {
+		update_option( 'perfson_increment', 5 );
+		$ours = $this->numbering_queries( $this->order( $hpos ) )['ours'];
+		delete_option( 'perfson_increment' );
+
+		$this->assertLessThanOrEqual( 9, count( $ours ), implode( "\n", $ours ) );
+	}
+
+	/**
 	 * Must never 6: nothing on the order changes but our two values.
 	 *
 	 * @dataProvider storage_modes
