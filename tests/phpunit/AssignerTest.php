@@ -260,16 +260,84 @@ class AssignerTest extends WP_UnitTestCase {
 	 * @param bool $hpos True for HPOS storage.
 	 */
 	public function test_query_count( bool $hpos ) {
+		$ours = $this->numbering_queries( $this->order( $hpos ) )['ours'];
+
+		$this->assertLessThanOrEqual( 9, count( $ours ), implode( "\n", $ours ) );
+	}
+
+	/**
+	 * The same budget when the order was last modified in an earlier second.
+	 *
+	 * On HPOS, WooCommerce then saves the order itself after a meta write, to touch its modified date. Those
+	 * queries are WooCommerce's own; without this case the count depended on whether the clock ticked between
+	 * the order's creation and the numbering (the nightly's failure in #62).
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_query_count_when_woocommerce_touches_the_modified_date( bool $hpos ) {
 		$order = $this->order( $hpos );
+		$order->set_date_modified( time() - 60 );
+		$order->apply_changes();
+
+		$queries = $this->numbering_queries( $order );
+
+		$this->assertLessThanOrEqual( 9, count( $queries['ours'] ), implode( "\n", $queries['ours'] ) );
+		if ( $hpos ) {
+			$this->assertGreaterThan( count( $queries['ours'] ), count( $queries['all'] ), 'WooCommerce saved the order to touch its modified date.' );
+		}
+	}
+
+	/**
+	 * Numbers the order and returns the SQL it ran: all of it, and what is ours.
+	 *
+	 * Ours is the log without what runs inside a save of the order. Our code never saves the order, only its
+	 * meta, so a save is WooCommerce's own work.
+	 *
+	 * @param \WC_Order $order The order to number.
+	 * @return array{all: string[], ours: string[]}
+	 */
+	private function numbering_queries( \WC_Order $order ): array {
 		get_option( 'perfson_prefix' );
 		get_option( 'perfson_min_digits' );
 
-		$log = Storage::query_log(
-			static function () use ( $order ) {
-				( new Assigner() )->assign( $order );
-			}
-		);
+		$begin = static function () {
+			Storage::mark( 'save begins' );
+		};
+		$end   = static function () {
+			Storage::mark( 'save ends' );
+		};
+		add_action( 'woocommerce_before_order_object_save', $begin );
+		add_action( 'woocommerce_after_order_object_save', $end );
+		try {
+			$log = Storage::query_log(
+				static function () use ( $order ) {
+					( new Assigner() )->assign( $order );
+				}
+			);
+		} finally {
+			remove_action( 'woocommerce_before_order_object_save', $begin );
+			remove_action( 'woocommerce_after_order_object_save', $end );
+		}
 
-		$this->assertLessThanOrEqual( 9, count( $log ), implode( "\n", $log ) );
+		$all    = array();
+		$ours   = array();
+		$inside = false;
+		foreach ( $log as $sql ) {
+			if ( 'MARK save begins' === $sql ) {
+				$inside = true;
+			} elseif ( 'MARK save ends' === $sql ) {
+				$inside = false;
+			} else {
+				$all[] = $sql;
+				if ( ! $inside ) {
+					$ours[] = $sql;
+				}
+			}
+		}
+		return array(
+			'all'  => $all,
+			'ours' => $ours,
+		);
 	}
 }
