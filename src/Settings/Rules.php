@@ -23,8 +23,6 @@ final class Rules {
 
 	private const PREFIX_PATTERN = '/^[\p{L}0-9 \-_\/.#]*$/u';
 
-	public const DATE_FORMATS = array( 'none', 'Y', 'y', 'Ym', 'ym', 'Ymd', 'ymd' );
-
 	public const SEPARATORS = array( '', '-', '_', '/', '.' );
 
 	private const MAX_INCREMENT = 100;
@@ -91,7 +89,7 @@ final class Rules {
 	 * @return string|WP_Error
 	 */
 	public static function date_format( $raw ) {
-		if ( ! is_string( $raw ) || ! in_array( $raw, self::DATE_FORMATS, true ) ) {
+		if ( ! is_string( $raw ) || ( 'none' !== $raw && ! in_array( $raw, self::DATE_FORMATS, true ) ) ) {
 			return self::error(
 				'perfson_date_format_invalid',
 				__( 'Choose a date format from the list.', 'performant-sequential-order-numbers' ),
@@ -137,13 +135,14 @@ final class Rules {
 	}
 
 	/**
-	 * Checks the next number: a whole number from 1 to 15 digits, above the counter (the last number given).
+	 * Checks the next number: a whole number from 1 to 15 digits, at least the counter plus the increment.
 	 *
-	 * @param string|int $raw  The next number as entered.
-	 * @param int        $last The counter: the last number given.
+	 * @param string|int $raw       The next number as entered.
+	 * @param int        $last      The counter: the last number given.
+	 * @param int        $increment The step, 1 to 100.
 	 * @return int|WP_Error
 	 */
-	public static function next_number( $raw, int $last ) {
+	public static function next_number( $raw, int $last, int $increment = 1 ) {
 		$text = trim( (string) $raw );
 		if ( 1 !== preg_match( '/^[0-9]{1,' . self::MAX_NUMBER_DIGITS . '}$/', $text ) || (int) $text < 1 ) {
 			return self::error(
@@ -153,17 +152,9 @@ final class Rules {
 			);
 		}
 		$number = (int) $text;
-		if ( $number <= $last ) {
-			return self::error(
-				'perfson_next_number_too_low',
-				sprintf(
-					/* translators: 1: the number entered, 2: the lowest number that is accepted. */
-					__( '%1$d or a higher number was already given. Enter %2$d or more.', 'performant-sequential-order-numbers' ),
-					$number,
-					$last + 1
-				),
-				'next_number'
-			);
+		$lowest = $last + $increment;
+		if ( $number < $lowest ) {
+			return self::error( 'perfson_next_number_too_low', self::too_low_message( $number, $last, $increment ), 'next_number' );
 		}
 		return $number;
 	}
@@ -184,6 +175,27 @@ final class Rules {
 			);
 		}
 		return (int) $text;
+	}
+
+	/**
+	 * The reason a next number is too low: the v0.1 words with a step of 1, F13's with a bigger step.
+	 *
+	 * @param int $number    The number entered.
+	 * @param int $last      The counter.
+	 * @param int $increment The step.
+	 * @return string
+	 */
+	private static function too_low_message( int $number, int $last, int $increment ): string {
+		if ( 1 === $increment ) {
+			/* translators: 1: the number entered, 2: the lowest number that is accepted. */
+			return sprintf( __( '%1$d or a higher number was already given. Enter %2$d or more.', 'performant-sequential-order-numbers' ), $number, $last + 1 );
+		}
+		if ( 0 === $last ) {
+			/* translators: %d: the lowest number that is accepted. */
+			return sprintf( __( 'Enter %d or more.', 'performant-sequential-order-numbers' ), $increment );
+		}
+		/* translators: 1: the number entered, 2: the lowest number that is accepted. */
+		return sprintf( __( '%1$d or a higher number is already counted. Enter %2$d or more.', 'performant-sequential-order-numbers' ), $number, $last + $increment );
 	}
 
 	/**

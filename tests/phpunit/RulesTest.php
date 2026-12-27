@@ -305,4 +305,22 @@ class RulesTest extends WP_UnitTestCase {
 		$this->assertSame( 'The suffix can be at most 20 characters.', Rules::suffix( str_repeat( 'A', 21 ) )->get_error_message() );
 		$this->assertSame( 'The suffix can only use letters, digits, spaces and - _ / . #', Rules::suffix( 'W<' )->get_error_message() );
 	}
+
+	/**
+	 * With a step above 1 the refusal uses the F13 words.
+	 */
+	public function test_step_refusals_use_the_f13_words() {
+		$this->assertSame( '1055 or a higher number is already counted. Enter 1060 or more.', Rules::next_number( '1055', 1050, 10 )->get_error_message() );
+		$this->assertSame( 'Enter 10 or more.', Rules::next_number( '1', 0, 10 )->get_error_message() );
+		$this->assertSame( '1040 or a higher number was already given. Enter 1051 or more.', Rules::next_number( '1040', 1050, 1 )->get_error_message() );
+	}
+
+	/**
+	 * With a step the lowest accepted number is the counter plus the step.
+	 */
+	public function test_step_accepts_counter_plus_step_or_more() {
+		$this->assertSame( 1060, Rules::next_number( '1060', 1050, 10 ) );
+		$this->assertSame( 1070, Rules::next_number( '1070', 1050, 10 ) );
+		$this->assertSame( 10, Rules::next_number( '10', 0, 10 ) );
+	}
 }

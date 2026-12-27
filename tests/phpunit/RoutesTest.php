@@ -258,4 +258,48 @@ class RoutesTest extends WP_UnitTestCase {
 		$this->request( 'GET' );
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 	}
+
+	private function with_step( int $last, int $increment ): void {
+		update_option( 'perfson_last_number', (string) $last );
+		update_option( 'perfson_increment', $increment );
+	}
+
+	public function test_step_get_returns_last_plus_increment() {
+		$this->with_step( 1050, 10 );
+		$this->assertSame( 1060, $this->request( 'GET' )->get_data()['next_number'] );
+	}
+
+	public function test_step_post_sets_the_counter_to_next_minus_step() {
+		$this->with_step( 1050, 10 );
+		$this->assertSame( 200, $this->request( 'POST', array( 'next_number' => 1070 ) )->get_status() );
+		$this->assertSame( 1060, $this->counter() );
+	}
+
+	public function test_step_post_refuses_a_number_below_the_step() {
+		$this->with_step( 1050, 10 );
+		$response = $this->request( 'POST', array( 'next_number' => 1055 ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( '1055 or a higher number is already counted. Enter 1060 or more.', $response->as_error()->get_error_message() );
+		$this->assertSame( 1050, $this->counter() );
+	}
+
+	public function test_changing_the_increment_alone_leaves_the_counter() {
+		$this->with_step( 1050, 10 );
+		$data = $this->request( 'POST', array( 'increment' => 1 ) )->get_data();
+		$this->assertSame( 1050, $this->counter() );
+		$this->assertSame( 1051, $data['next_number'] );
+	}
+
+	public function test_new_increment_and_the_shown_next_number_is_no_change() {
+		$this->with_step( 1050, 1 );
+		$response = $this->request(
+			'POST',
+			array(
+				'increment'   => 10,
+				'next_number' => 1060,
+			)
+		);
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 1050, $this->counter() );
+	}
 }
