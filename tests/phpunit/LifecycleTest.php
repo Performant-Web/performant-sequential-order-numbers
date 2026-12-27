@@ -56,6 +56,14 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertContains( 'logged_at', $this->index_names() );
 	}
 
+	public function test_a_fresh_install_writes_db_version_2() {
+		$this->drop_table();
+
+		Lifecycle::activate();
+
+		$this->assertSame( '2', get_option( 'perfson_db_version' ) );
+	}
+
 	public function test_activation_starts_the_counter_at_the_highest_number_on_a_legacy_order() {
 		$this->ensure_table();
 		$order_id = self::factory()->post->create( array( 'post_type' => 'shop_order' ) );
