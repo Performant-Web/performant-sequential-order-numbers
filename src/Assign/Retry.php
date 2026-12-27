@@ -53,6 +53,17 @@ final class Retry {
 	}
 
 	/**
+	 * The counter plus the increment is longer than 15 digits: log it. No retry (F13).
+	 *
+	 * @param int $order_id The order id.
+	 */
+	public static function log_too_long( int $order_id ): void {
+		/* translators: %d: order id */
+		$text = __( 'Order %d was not numbered: the next number is too long.', 'performant-sequential-order-numbers' );
+		( new EventLog() )->record( 'too_long', sprintf( $text, $order_id ), $order_id );
+	}
+
+	/**
 	 * The action's callback: number the order unless that is no longer needed.
 	 *
 	 * @param int $order_id The order id.
@@ -74,6 +85,10 @@ final class Retry {
 			return;
 		}
 		$result = ( new Assigner() )->assign( $order );
+		if ( Assigner::TOO_LONG === $result ) {
+			self::log_too_long( (int) $order_id );
+			return;
+		}
 		if ( Assigner::BUSY !== $result && Assigner::FAILED !== $result ) {
 			return;
 		}

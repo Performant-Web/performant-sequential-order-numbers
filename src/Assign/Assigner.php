@@ -9,6 +9,7 @@ namespace Performant\SequentialOrderNumbers\Assign;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\SequentialOrderNumbers\Counter\Counter;
+use Performant\SequentialOrderNumbers\Counter\TooLongException;
 use Performant\SequentialOrderNumbers\Counter\Transaction;
 use Performant\SequentialOrderNumbers\Format\DateStamp;
 use Performant\SequentialOrderNumbers\Format\Label;
@@ -22,6 +23,7 @@ final class Assigner {
 	const ALREADY  = 'already';
 	const BUSY     = 'busy';
 	const FAILED   = 'failed';
+	const TOO_LONG = 'too_long';
 
 	const NUMBER_META = '_perfson_number';
 	const LABEL_META  = '_perfson_label';
@@ -66,7 +68,7 @@ final class Assigner {
 	 * Numbers one order. Never throws.
 	 *
 	 * @param \WC_Order $order The order; the caller has already decided it may be numbered.
-	 * @return string One of numbered, already, busy, failed.
+	 * @return string One of numbered, already, busy, failed, too_long.
 	 * @throws \RuntimeException Never leaves this method: every failure inside is caught and answered with failed.
 	 */
 	public function assign( \WC_Order $order ): string {
@@ -74,6 +76,8 @@ final class Assigner {
 		$prefix     = (string) get_option( 'perfson_prefix', '' );
 		$min_digits = (int) get_option( 'perfson_min_digits', 1 );
 		$suffix     = (string) get_option( 'perfson_suffix', '' );
+		$increment  = (int) get_option( 'perfson_increment', 1 );
+		$increment  = ( $increment < 1 || $increment > 100 ) ? 1 : $increment;
 		// The date text is made here, before the transaction opens, even if the lock wait crosses midnight (F12).
 		$date = DateStamp::text( (string) get_option( 'perfson_date_format', 'none' ), (string) get_option( 'perfson_date_separator', '' ), (int) ( $this->now )() );
 
@@ -83,7 +87,7 @@ final class Assigner {
 			if ( ! $started ) {
 				return self::FAILED;
 			}
-			$outcome = $this->write( $order, array( $prefix, $min_digits, $suffix, $date ), $label, $number );
+			$outcome = $this->write( $order, array( $prefix, $min_digits, $suffix, $date, $increment ), $label, $number );
 			if ( self::NUMBERED !== $outcome ) {
 				$this->transaction->rollback();
 				return $outcome;
@@ -91,6 +95,9 @@ final class Assigner {
 			if ( ! $this->transaction->commit() ) {
 				throw new \RuntimeException( 'The order number could not be saved.' );
 			}
+		} catch ( TooLongException $e ) {
+			$this->undo( $order, $started );
+			return self::TOO_LONG;
 		} catch ( \Throwable $e ) {
 			$this->undo( $order, $started );
 			return self::FAILED;
@@ -103,15 +110,15 @@ final class Assigner {
 	/**
 	 * Steps 3 to 6 of "How a number is given", inside the open transaction.
 	 *
-	 * @param \WC_Order                                      $order  The order.
-	 * @param array{0: string, 1: int, 2: string, 3: string} $parts  The prefix, the minimum digits, the suffix and the date text.
-	 * @param string                                         $label  Set to the stored label.
-	 * @param int|null                                       $number Set to the number taken.
+	 * @param \WC_Order                                              $order  The order.
+	 * @param array{0: string, 1: int, 2: string, 3: string, 4: int} $parts  The prefix, the minimum digits, the suffix, the date text and the increment.
+	 * @param string                                                 $label  Set to the stored label.
+	 * @param int|null                                               $number Set to the number taken.
 	 * @return string numbered, already or busy.
 	 * @throws \RuntimeException When the number meta was not stored.
 	 */
 	private function write( \WC_Order $order, array $parts, &$label, &$number ): string {
-		$number = $this->counter->take();
+		$number = $this->counter->take( $parts[4] );
 		if ( null === $number ) {
 			return self::BUSY;
 		}
