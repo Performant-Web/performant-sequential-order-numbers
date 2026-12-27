@@ -38,7 +38,7 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( 'perfson_prefix', 'INV-' );
 		update_option( 'perfson_min_digits', '4' );
 		if ( function_exists( 'as_schedule_single_action' ) ) {
-			as_schedule_single_action( time() + HOUR_IN_SECONDS, 'perfson_retry_order', array( $this->order_id ), 'perfson' );
+			as_schedule_single_action( time() + HOUR_IN_SECONDS, 'perfson_retry_number', array( $this->order_id ), 'perfson' );
 		}
 	}
 
@@ -80,6 +80,22 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assert_order_meta_unchanged();
 	}
 
+	public function test_the_pending_retry_is_cancelled_with_and_without_keep() {
+		if ( ! function_exists( 'as_has_scheduled_action' ) ) {
+			$this->markTestSkipped( 'Action Scheduler is not loaded.' );
+		}
+		foreach ( array( 0, 1 ) as $keep ) {
+			update_option( 'perfson_keep_data', $keep );
+			as_unschedule_all_actions( '', array(), 'perfson' );
+			as_schedule_single_action( time() + HOUR_IN_SECONDS, 'perfson_retry_number', array( $this->order_id ), 'perfson' );
+			$this->assertTrue( as_has_scheduled_action( 'perfson_retry_number', null, 'perfson' ), "keep {$keep}: scheduled before" );
+
+			$this->uninstall();
+
+			$this->assertFalse( as_has_scheduled_action( 'perfson_retry_number', null, 'perfson' ), "keep {$keep}: gone after" );
+		}
+	}
+
 	private function uninstall(): void {
 		include PERFSON_DIR . '/uninstall.php';
 		wp_cache_flush();
@@ -88,7 +104,7 @@ class UninstallTest extends WP_UnitTestCase {
 	private function assert_always_removed(): void {
 		$this->assertFalse( wp_next_scheduled( Lifecycle::CLEANUP_HOOK ) );
 		if ( function_exists( 'as_has_scheduled_action' ) ) {
-			$this->assertFalse( as_has_scheduled_action( 'perfson_retry_order', null, 'perfson' ) );
+			$this->assertFalse( as_has_scheduled_action( 'perfson_retry_number', null, 'perfson' ) );
 		}
 	}
 
