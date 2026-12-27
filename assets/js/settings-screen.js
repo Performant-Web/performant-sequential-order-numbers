@@ -96,6 +96,68 @@
 		);
 	}
 
+	// The form values as query arguments; an untouched Next number is left out (a new increment would make it too low).
+	function unsavedPath( form, loaded ) {
+		const args = Object.assign( {}, form );
+		delete args.keep_data;
+		if ( args.next_number === String( loaded.next_number ) ) {
+			delete args.next_number;
+		}
+		const query = Object.keys( args )
+			.map(
+				( key ) =>
+					encodeURIComponent( key ) +
+					'=' +
+					encodeURIComponent( args[ key ] )
+			)
+			.join( '&' );
+		return PATH + '?' + query;
+	}
+
+	function differs( form, loaded ) {
+		const base = toForm( loaded );
+		return Object.keys( base ).some(
+			( key ) => base[ key ] !== form[ key ]
+		);
+	}
+
+	function previewLines( loaded, unsaved ) {
+		const lines = [];
+		if ( loaded.preview ) {
+			lines.push(
+				el(
+					'p',
+					{ key: 'saved', className: 'perfson-preview' },
+					sprintf(
+						/* translators: %s: an order number such as WEB-0001. */
+						__(
+							'The next order will be numbered %s.',
+							'performant-sequential-order-numbers'
+						),
+						loaded.preview
+					)
+				)
+			);
+		}
+		if ( unsaved && unsaved.preview_unsaved ) {
+			lines.push(
+				el(
+					'p',
+					{ key: 'unsaved', className: 'perfson-preview-unsaved' },
+					sprintf(
+						/* translators: %s: an order number such as WEB-0001. */
+						__(
+							'After you save, the next order will be numbered %s.',
+							'performant-sequential-order-numbers'
+						),
+						unsaved.preview_unsaved
+					)
+				)
+			);
+		}
+		return lines;
+	}
+
 	function line( text ) {
 		return el( 'p', { style: { margin: '0 0 4px' } }, text );
 	}
@@ -249,6 +311,7 @@
 		const [ saveError, setSaveError ] = useState( null );
 		const [ saved, setSaved ] = useState( false );
 		const [ busy, setBusy ] = useState( false );
+		const [ unsaved, setUnsaved ] = useState( null );
 		const fields = {
 			prefix: useRef(),
 			suffix: useRef(),
@@ -271,6 +334,38 @@
 		}
 
 		useEffect( load, [] );
+
+		// The preview of what is typed, 300 ms after the last change; nothing is saved.
+		useEffect( () => {
+			if ( ! loaded || ! form || ! differs( form, loaded ) ) {
+				setUnsaved( null );
+				return undefined;
+			}
+			let current = true;
+			const timer = setTimeout( () => {
+				apiFetch( { path: unsavedPath( form, loaded ) } )
+					.then( ( data ) => current && setUnsaved( data ) )
+					.catch( () => current && setUnsaved( null ) );
+			}, 300 );
+			return () => {
+				current = false;
+				clearTimeout( timer );
+			};
+		}, [ form, loaded ] );
+
+		function fieldError( name ) {
+			const errors = unsaved && unsaved.preview_errors;
+			return errors && errors[ name ]
+				? el(
+						'p',
+						{
+							className: 'perfson-field-error',
+							style: { color: '#cc1818', margin: '4px 0 0' },
+						},
+						errors[ name ]
+					)
+				: null;
+		}
 
 		function set( name ) {
 			return ( value ) =>
@@ -312,7 +407,7 @@
 				el(
 					Button,
 					{ variant: 'secondary', onClick: load },
-					__( 'Try again', 'performant-sequential-order-numbers' )
+					__( 'Retry', 'performant-sequential-order-numbers' )
 				)
 			);
 		}
@@ -360,6 +455,7 @@
 					__nextHasNoMarginBottom: true,
 					__next40pxDefaultSize: true,
 				} ),
+				fieldError( 'prefix' ),
 				el( 'br' ),
 				el( TextControl, {
 					label: __(
@@ -376,6 +472,7 @@
 					__nextHasNoMarginBottom: true,
 					__next40pxDefaultSize: true,
 				} ),
+				fieldError( 'suffix' ),
 				el( 'br' ),
 				el( SelectControl, {
 					label: __( 'Date', 'performant-sequential-order-numbers' ),
@@ -390,6 +487,7 @@
 					__nextHasNoMarginBottom: true,
 					__next40pxDefaultSize: true,
 				} ),
+				fieldError( 'date_format' ),
 				el( 'br' ),
 				el( SelectControl, {
 					label: __(
@@ -404,6 +502,7 @@
 					__nextHasNoMarginBottom: true,
 					__next40pxDefaultSize: true,
 				} ),
+				fieldError( 'date_separator' ),
 				el( 'br' ),
 				el( TextControl, {
 					label: __(
@@ -418,6 +517,7 @@
 					__nextHasNoMarginBottom: true,
 					__next40pxDefaultSize: true,
 				} ),
+				fieldError( 'next_number' ),
 				el( 'br' ),
 				el( TextControl, {
 					label: __(
@@ -435,6 +535,7 @@
 					__nextHasNoMarginBottom: true,
 					__next40pxDefaultSize: true,
 				} ),
+				fieldError( 'min_digits' ),
 				el( 'br' ),
 				el( TextControl, {
 					label: __(
@@ -452,7 +553,9 @@
 					__nextHasNoMarginBottom: true,
 					__next40pxDefaultSize: true,
 				} ),
+				fieldError( 'increment' ),
 				el( 'br' ),
+				previewLines( loaded, unsaved ),
 				el( CheckboxControl, {
 					label: __(
 						'Keep the settings and log when the plugin is deleted',
