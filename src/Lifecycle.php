@@ -15,7 +15,7 @@ final class Lifecycle {
 	/**
 	 * The schema version the code expects; raise it when the table or the options change.
 	 */
-	public const DB_VERSION = '1';
+	public const DB_VERSION = '2';
 
 	public const CLEANUP_HOOK = 'perfson_log_cleanup';
 
