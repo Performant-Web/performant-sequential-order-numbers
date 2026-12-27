@@ -122,4 +122,14 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		}
 		$this->assertNotEmpty( $info[ Diagnostics::SECTION ]['fields'] );
 	}
+
+	/**
+	 * The "Next number" line is the counter plus the increment.
+	 */
+	public function test_next_number_line_follows_the_increment() {
+		update_option( 'perfson_last_number', '1050' );
+		update_option( 'perfson_increment', 10 );
+		$this->assertStringContainsString( 'Next number: 1060', ( new Diagnostics() )->text() );
+		delete_option( 'perfson_increment' );
+	}
 }

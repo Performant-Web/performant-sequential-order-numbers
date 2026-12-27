@@ -115,12 +115,17 @@ final class Routes {
 				$clean[ "perfson_$field" ] = 'suffix' === $field ? Rules::suffix( (string) $raw ) : Rules::$method( $raw );
 			}
 		}
-		$next = null;
+		if ( isset( $clean['perfson_increment'] ) && is_wp_error( $clean['perfson_increment'] ) ) {
+			return $clean['perfson_increment'];
+		}
+		$increment = (int) ( $clean['perfson_increment'] ?? get_option( 'perfson_increment', 1 ) );
+		$increment = ( $increment < 1 || $increment > 100 ) ? 1 : $increment;
+		$next      = null;
 		if ( $request->has_param( 'next_number' ) ) {
 			$raw = $request->get_param( 'next_number' );
 			// The number the screen already shows is "no change", not a refusal.
-			if ( trim( (string) $raw ) !== (string) ( $last + 1 ) ) {
-				$checked = Rules::next_number( $raw, $last );
+			if ( trim( (string) $raw ) !== (string) ( $last + $increment ) ) {
+				$checked = Rules::next_number( $raw, $last, $increment );
 				if ( is_wp_error( $checked ) ) {
 					return $checked;
 				}
@@ -133,9 +138,9 @@ final class Routes {
 			}
 		}
 
-		if ( null !== $next && ! $counter->raise_to( $next - 1 ) ) {
+		if ( null !== $next && ! $counter->raise_to( $next - $increment ) ) {
 			// A checkout took numbers since we read the counter.
-			$again = Rules::next_number( $next, $counter->last() );
+			$again = Rules::next_number( $next, $counter->last(), $increment );
 			if ( is_wp_error( $again ) ) {
 				return $again;
 			}
@@ -156,15 +161,16 @@ final class Routes {
 	 * @return array<string, mixed>
 	 */
 	private static function current(): array {
-		$last = ( new Counter() )->last();
+		$last      = ( new Counter() )->last();
+		$increment = (int) get_option( 'perfson_increment', 1 );
 		return array(
 			'prefix'           => (string) get_option( 'perfson_prefix', '' ),
-			'next_number'      => $last + 1,
+			'next_number'      => $last + $increment,
 			'min_digits'       => (int) get_option( 'perfson_min_digits', 1 ),
 			'suffix'           => (string) get_option( 'perfson_suffix', '' ),
 			'date_format'      => (string) get_option( 'perfson_date_format', 'none' ),
 			'date_separator'   => (string) get_option( 'perfson_date_separator', '' ),
-			'increment'        => (int) get_option( 'perfson_increment', 1 ),
+			'increment'        => $increment,
 			'keep_data'        => (bool) get_option( 'perfson_keep_data', false ),
 			'last_number'      => $last,
 			'highest_order_id' => self::highest_order_id(),

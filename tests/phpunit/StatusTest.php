@@ -216,4 +216,33 @@ class StatusTest extends WP_UnitTestCase {
 		);
 		$this->assertLessThanOrEqual( 4, count( $log ), implode( "\n", $log ) );
 	}
+
+	/**
+	 * The next number follows the increment.
+	 */
+	public function test_next_number_is_last_plus_increment(): void {
+		update_option( 'perfson_last_number', '1050' );
+		update_option( 'perfson_increment', 10 );
+		$this->assertSame( 1060, ( new Status() )->read()['next_number'] );
+		delete_option( 'perfson_increment' );
+	}
+
+	/**
+	 * A next number past 15 digits is a red warning; an increment of 1 at the edge is not.
+	 */
+	public function test_too_long_next_number_warns_red(): void {
+		update_option( 'perfson_last_number', '999999999999995' );
+		update_option( 'perfson_increment', 10 );
+		$warnings = ( new Status() )->read()['warnings'];
+		$found    = array_values( array_filter( $warnings, static fn( $w ) => 'too_long' === $w['code'] ) );
+		$this->assertCount( 1, $found );
+		$this->assertSame( 'red', $found[0]['level'] );
+		$this->assertSame( 'The next number would be longer than 15 digits, so new orders are not numbered.', $found[0]['message'] );
+		$this->assertSame( 'Lower the increment.', $found[0]['fix'] );
+
+		update_option( 'perfson_last_number', '999999999999998' );
+		update_option( 'perfson_increment', 1 );
+		$this->assertNotContains( 'too_long', $this->codes( ( new Status() )->read() ) );
+		delete_option( 'perfson_increment' );
+	}
 }

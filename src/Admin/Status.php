@@ -30,20 +30,21 @@ class Status {
 	 * @return array<string, mixed>
 	 */
 	public function read(): array {
-		$last    = ( new Counter() )->last();
-		$engine  = $this->engine();
-		$waiting = $this->waiting();
-		$gave_up = $this->gave_up();
+		$last      = ( new Counter() )->last();
+		$increment = (int) get_option( 'perfson_increment', 1 );
+		$engine    = $this->engine();
+		$waiting   = $this->waiting();
+		$gave_up   = $this->gave_up();
 
 		return array(
 			'last_number'    => $last,
-			'next_number'    => $last + 1,
+			'next_number'    => $last + $increment,
 			'engine'         => $engine,
 			'hpos'           => OrderUtil::custom_orders_table_usage_is_enabled(),
 			'waiting'        => count( $waiting ),
 			'waiting_capped' => count( $waiting ) >= self::WAITING_LIMIT,
 			'gave_up'        => $gave_up,
-			'warnings'       => $this->warnings( $engine, $gave_up ),
+			'warnings'       => $this->warnings( $engine, $gave_up, $last + $increment ),
 		);
 	}
 
@@ -158,10 +159,19 @@ class Status {
 	 *
 	 * @param string|null                                        $engine  The storage engine.
 	 * @param array<int, array{order_id: int, edit_url: string}> $gave_up The orders given up on.
+	 * @param int                                                $next    The number the next order would get.
 	 * @return array<int, array<string, string>>
 	 */
-	private function warnings( ?string $engine, array $gave_up ): array {
+	private function warnings( ?string $engine, array $gave_up, int $next ): array {
 		$warnings = array();
+		if ( $next > Counter::MAX ) {
+			$warnings[] = $this->warning(
+				'too_long',
+				'red',
+				__( 'The next number would be longer than 15 digits, so new orders are not numbered.', 'performant-sequential-order-numbers' ),
+				__( 'Lower the increment.', 'performant-sequential-order-numbers' )
+			);
+		}
 		if ( $gave_up ) {
 			$count      = count( $gave_up );
 			$warnings[] = $this->warning(
