@@ -37,6 +37,10 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( 'perfson_last_number', '1050' );
 		update_option( 'perfson_prefix', 'INV-' );
 		update_option( 'perfson_min_digits', '4' );
+		update_option( 'perfson_suffix', '-W' );
+		update_option( 'perfson_date_format', 'Ym' );
+		update_option( 'perfson_date_separator', '/' );
+		update_option( 'perfson_increment', '5' );
 		if ( function_exists( 'as_schedule_single_action' ) ) {
 			as_schedule_single_action( time() + HOUR_IN_SECONDS, 'perfson_retry_number', array( $this->order_id ), 'perfson' );
 		}
@@ -73,6 +77,10 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertSame( '1050', get_option( 'perfson_last_number' ) );
 		$this->assertSame( 'INV-', get_option( 'perfson_prefix' ) );
 		$this->assertSame( '4', get_option( 'perfson_min_digits' ) );
+		$this->assertSame( '-W', get_option( 'perfson_suffix' ) );
+		$this->assertSame( 'Ym', get_option( 'perfson_date_format' ) );
+		$this->assertSame( '/', get_option( 'perfson_date_separator' ) );
+		$this->assertSame( '5', get_option( 'perfson_increment' ) );
 		$this->assertTrue( $this->table_exists() );
 		$this->assertFalse( get_option( 'perfson_keep_data' ) );
 		$this->assertFalse( get_option( 'perfson_db_version' ) );

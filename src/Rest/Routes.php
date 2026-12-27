@@ -47,10 +47,14 @@ final class Routes {
 					'callback'            => array( self::class, 'save' ),
 					'permission_callback' => array( self::class, 'can_manage' ),
 					'args'                => array(
-						'prefix'      => array( 'type' => 'string' ),
-						'next_number' => array( 'type' => array( 'string', 'integer' ) ),
-						'min_digits'  => array( 'type' => 'integer' ),
-						'keep_data'   => array( 'type' => 'boolean' ),
+						'prefix'         => array( 'type' => 'string' ),
+						'next_number'    => array( 'type' => array( 'string', 'integer' ) ),
+						'min_digits'     => array( 'type' => 'integer' ),
+						'suffix'         => array( 'type' => 'string' ),
+						'date_format'    => array( 'type' => 'string' ),
+						'date_separator' => array( 'type' => 'string' ),
+						'increment'      => array( 'type' => array( 'string', 'integer' ) ),
+						'keep_data'      => array( 'type' => 'boolean' ),
 					),
 				),
 			)
@@ -99,6 +103,18 @@ final class Routes {
 		if ( $request->has_param( 'min_digits' ) ) {
 			$clean['perfson_min_digits'] = Rules::min_digits( $request->get_param( 'min_digits' ) );
 		}
+		$v02 = array(
+			'suffix'         => 'suffix',
+			'date_format'    => 'date_format',
+			'date_separator' => 'date_separator',
+			'increment'      => 'increment',
+		);
+		foreach ( $v02 as $field => $method ) {
+			if ( $request->has_param( $field ) ) {
+				$raw                       = $request->get_param( $field );
+				$clean[ "perfson_$field" ] = 'suffix' === $field ? Rules::suffix( (string) $raw ) : Rules::$method( $raw );
+			}
+		}
 		$next = null;
 		if ( $request->has_param( 'next_number' ) ) {
 			$raw = $request->get_param( 'next_number' );
@@ -145,6 +161,10 @@ final class Routes {
 			'prefix'           => (string) get_option( 'perfson_prefix', '' ),
 			'next_number'      => $last + 1,
 			'min_digits'       => (int) get_option( 'perfson_min_digits', 1 ),
+			'suffix'           => (string) get_option( 'perfson_suffix', '' ),
+			'date_format'      => (string) get_option( 'perfson_date_format', 'none' ),
+			'date_separator'   => (string) get_option( 'perfson_date_separator', '' ),
+			'increment'        => (int) get_option( 'perfson_increment', 1 ),
 			'keep_data'        => (bool) get_option( 'perfson_keep_data', false ),
 			'last_number'      => $last,
 			'highest_order_id' => self::highest_order_id(),
