@@ -18,6 +18,12 @@ final class Rules {
 
 	private const PREFIX_PATTERN = '/^[\p{L}0-9 \-_\/.#]*$/u';
 
+	public const DATE_FORMATS = array( 'none', 'Y', 'y', 'Ym', 'ym', 'Ymd', 'ymd' );
+
+	public const SEPARATORS = array( '', '-', '_', '/', '.' );
+
+	private const MAX_INCREMENT = 100;
+
 	private const MAX_NUMBER_DIGITS = 15;
 
 	private const MAX_MIN_DIGITS = 12;
@@ -46,6 +52,83 @@ final class Rules {
 			);
 		}
 		return sanitize_text_field( $text );
+	}
+
+	/**
+	 * Checks the suffix: the same rules as the prefix, so it stays safe in a label.
+	 *
+	 * @param string $raw The suffix as entered.
+	 * @return string|WP_Error
+	 */
+	public static function suffix( string $raw ) {
+		$text = trim( $raw );
+		if ( mb_strlen( $text ) > self::MAX_PREFIX_LENGTH ) {
+			return self::error(
+				'perfson_suffix_length',
+				__( 'The suffix can be at most 20 characters.', 'performant-sequential-order-numbers' ),
+				'suffix'
+			);
+		}
+		if ( 1 !== preg_match( self::PREFIX_PATTERN, $text ) ) {
+			return self::error(
+				'perfson_suffix_characters',
+				__( 'The suffix can only use letters, digits, spaces and - _ / . #', 'performant-sequential-order-numbers' ),
+				'suffix'
+			);
+		}
+		return sanitize_text_field( $text );
+	}
+
+	/**
+	 * Checks the date format: one of the stored values.
+	 *
+	 * @param mixed $raw The value as sent.
+	 * @return string|WP_Error
+	 */
+	public static function date_format( $raw ) {
+		if ( ! is_string( $raw ) || ! in_array( $raw, self::DATE_FORMATS, true ) ) {
+			return self::error(
+				'perfson_date_format_invalid',
+				__( 'Choose a date format from the list.', 'performant-sequential-order-numbers' ),
+				'date_format'
+			);
+		}
+		return $raw;
+	}
+
+	/**
+	 * Checks the date separator: one of the fixed list.
+	 *
+	 * @param mixed $raw The value as sent.
+	 * @return string|WP_Error
+	 */
+	public static function date_separator( $raw ) {
+		if ( ! is_string( $raw ) || ! in_array( $raw, self::SEPARATORS, true ) ) {
+			return self::error(
+				'perfson_date_separator_invalid',
+				__( 'Choose a separator from the list.', 'performant-sequential-order-numbers' ),
+				'date_separator'
+			);
+		}
+		return $raw;
+	}
+
+	/**
+	 * Checks the increment: a whole number from 1 to 100.
+	 *
+	 * @param string|int $raw The increment as entered.
+	 * @return int|WP_Error
+	 */
+	public static function increment( $raw ) {
+		$text = trim( (string) $raw );
+		if ( 1 !== preg_match( '/^[0-9]{1,3}$/', $text ) || (int) $text < 1 || (int) $text > self::MAX_INCREMENT ) {
+			return self::error(
+				'perfson_increment_invalid',
+				__( 'The increment must be a whole number from 1 to 100.', 'performant-sequential-order-numbers' ),
+				'increment'
+			);
+		}
+		return (int) $text;
 	}
 
 	/**

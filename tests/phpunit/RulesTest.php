@@ -212,4 +212,97 @@ class RulesTest extends WP_UnitTestCase {
 			array( 'x' ),
 		);
 	}
+
+	/**
+	 * Checks a suffix is accepted and cleaned.
+	 *
+	 * @dataProvider accepted_suffixes
+	 *
+	 * @param string $raw      The suffix as entered.
+	 * @param string $expected The suffix stored.
+	 */
+	public function test_accepts_suffix( string $raw, string $expected ) {
+		$this->assertSame( $expected, Rules::suffix( $raw ) );
+	}
+
+	/**
+	 * Accepted suffixes.
+	 *
+	 * @return array
+	 */
+	public function accepted_suffixes(): array {
+		return array(
+			array( '-W', '-W' ),
+			array( '', '' ),
+			array( '2026', '2026' ),
+			array( '  /B ', '/B' ),
+			array( str_repeat( 'A', 20 ), str_repeat( 'A', 20 ) ),
+		);
+	}
+
+	/**
+	 * Checks a v0.2 setting is refused with its code, status 400 and field.
+	 *
+	 * @dataProvider refused_v02
+	 *
+	 * @param string $method The Rules method.
+	 * @param mixed  $raw    The value as entered.
+	 * @param string $code   The error code.
+	 * @param string $field  The field named.
+	 */
+	public function test_refuses_v02_settings( string $method, $raw, string $code, string $field ) {
+		$result = Rules::$method( $raw );
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( $code, $result->get_error_code() );
+		$this->assertSame(
+			array(
+				'status' => 400,
+				'field'  => $field,
+			),
+			$result->get_error_data()
+		);
+	}
+
+	/**
+	 * Refused v0.2 values.
+	 *
+	 * @return array
+	 */
+	public function refused_v02(): array {
+		$cases = array(
+			array( 'suffix', str_repeat( 'A', 21 ), 'perfson_suffix_length', 'suffix' ),
+			array( 'suffix', 'W<', 'perfson_suffix_characters', 'suffix' ),
+			array( 'suffix', 'W$', 'perfson_suffix_characters', 'suffix' ),
+		);
+		foreach ( array( 'YYYY', 'd', '' ) as $raw ) {
+			$cases[] = array( 'date_format', $raw, 'perfson_date_format_invalid', 'date_format' );
+		}
+		foreach ( array( '|', '--' ) as $raw ) {
+			$cases[] = array( 'date_separator', $raw, 'perfson_date_separator_invalid', 'date_separator' );
+		}
+		foreach ( array( '0', '101', '2.5', '-1', 'x', '' ) as $raw ) {
+			$cases[] = array( 'increment', $raw, 'perfson_increment_invalid', 'increment' );
+		}
+		return $cases;
+	}
+
+	public function test_accepts_every_date_format_and_separator() {
+		foreach ( array( 'none', 'Y', 'y', 'Ym', 'ym', 'Ymd', 'ymd' ) as $format ) {
+			$this->assertSame( $format, Rules::date_format( $format ) );
+		}
+		foreach ( array( '', '-', '_', '/', '.' ) as $separator ) {
+			$this->assertSame( $separator, Rules::date_separator( $separator ) );
+		}
+	}
+
+	public function test_accepts_increment_from_1_to_100() {
+		$this->assertSame( 1, Rules::increment( 1 ) );
+		$this->assertSame( 100, Rules::increment( '100' ) );
+		$this->assertSame( 5, Rules::increment( ' 5 ' ) );
+	}
+
+	public function test_suffix_messages() {
+		$this->assertSame( 'The suffix can be at most 20 characters.', Rules::suffix( str_repeat( 'A', 21 ) )->get_error_message() );
+		$this->assertSame( 'The suffix can only use letters, digits, spaces and - _ / . #', Rules::suffix( 'W<' )->get_error_message() );
+	}
 }

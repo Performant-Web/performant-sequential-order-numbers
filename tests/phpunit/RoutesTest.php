@@ -39,7 +39,7 @@ class RoutesTest extends WP_UnitTestCase {
 
 	public function tear_down() {
 		Storage::restore();
-		foreach ( array( 'last_number', 'prefix', 'min_digits', 'keep_data' ) as $name ) {
+		foreach ( array( 'last_number', 'prefix', 'min_digits', 'keep_data', 'suffix', 'date_format', 'date_separator', 'increment' ) as $name ) {
 			delete_option( "perfson_$name" );
 		}
 		parent::tear_down();
@@ -69,12 +69,69 @@ class RoutesTest extends WP_UnitTestCase {
 				'prefix'           => '',
 				'next_number'      => 1,
 				'min_digits'       => 1,
+				'suffix'           => '',
+				'date_format'      => 'none',
+				'date_separator'   => '',
+				'increment'        => 1,
 				'keep_data'        => false,
 				'last_number'      => 0,
 				'highest_order_id' => null,
 			),
 			$data
 		);
+	}
+
+	public function test_get_creates_no_v02_option() {
+		$this->request( 'GET' );
+		foreach ( array( 'suffix', 'date_format', 'date_separator', 'increment' ) as $name ) {
+			$this->assertFalse( get_option( "perfson_$name" ), "perfson_$name" );
+		}
+	}
+
+	public function test_post_saves_the_v02_settings() {
+		$body     = array(
+			'suffix'         => '-W',
+			'date_format'    => 'Ym',
+			'date_separator' => '/',
+			'increment'      => 5,
+		);
+		$response = $this->request( 'POST', $body );
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		foreach ( $body as $name => $value ) {
+			$this->assertSame( $value, $data[ $name ] );
+		}
+		$this->assertSame( $body['date_format'], $this->request( 'GET' )->get_data()['date_format'] );
+		$this->assertSame( '-W', get_option( 'perfson_suffix' ) );
+		$this->assertSame( 5, (int) get_option( 'perfson_increment' ) );
+	}
+
+	public function test_an_invalid_suffix_saves_nothing() {
+		$response = $this->request(
+			'POST',
+			array(
+				'prefix' => 'OK-',
+				'suffix' => 'W<',
+			)
+		);
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'The suffix can only use letters, digits, spaces and - _ / . #', $response->as_error()->get_error_message() );
+		$this->assertSame( 'suffix', $response->as_error()->get_error_data()['field'] );
+		$this->assertSame( '', get_option( 'perfson_prefix' ) );
+		$this->assertFalse( get_option( 'perfson_suffix' ) );
+	}
+
+	public function test_customers_cannot_post_the_v02_fields() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
+		$response = $this->request(
+			'POST',
+			array(
+				'suffix'    => '-W',
+				'increment' => 5,
+			)
+		);
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertFalse( get_option( 'perfson_suffix' ) );
 	}
 
 	public function test_post_returns_the_status_with_the_new_next_number() {
@@ -170,6 +227,10 @@ class RoutesTest extends WP_UnitTestCase {
 			'prefix'      => array( array( 'prefix' => 'A<b>' ), 'prefix' ),
 			'min digits'  => array( array( 'min_digits' => 13 ), 'min_digits' ),
 			'next number' => array( array( 'next_number' => 0 ), 'next_number' ),
+			'suffix'      => array( array( 'suffix' => 'W$' ), 'suffix' ),
+			'date format' => array( array( 'date_format' => 'YYYY' ), 'date_format' ),
+			'separator'   => array( array( 'date_separator' => '|' ), 'date_separator' ),
+			'increment'   => array( array( 'increment' => 101 ), 'increment' ),
 		);
 	}
 
@@ -190,7 +251,7 @@ class RoutesTest extends WP_UnitTestCase {
 		global $wpdb;
 		// Warm what WordPress and WooCommerce load for every request; then make our own options cold.
 		$this->request( 'GET' );
-		foreach ( array( 'prefix', 'min_digits', 'keep_data' ) as $name ) {
+		foreach ( array( 'prefix', 'min_digits', 'keep_data', 'suffix', 'date_format', 'date_separator', 'increment' ) as $name ) {
 			wp_cache_delete( "perfson_$name", 'options' );
 		}
 		$before = $wpdb->num_queries;
