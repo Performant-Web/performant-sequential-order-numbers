@@ -142,6 +142,28 @@ class StatusTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The waiting count stops at 500 and is flagged as capped; 499 is not flagged.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos Storage.
+	 */
+	public function test_waiting_count_is_capped_at_500( bool $hpos ): void {
+		for ( $i = 0; $i < 501; $i++ ) {
+			$this->order( $hpos, 'processing' );
+		}
+		$state = ( new Status() )->read();
+		$this->assertSame( 500, $state['waiting'] );
+		$this->assertTrue( $state['waiting_capped'] );
+
+		foreach ( array_splice( $this->order_ids, -2 ) as $id ) {
+			wc_get_order( $id )->delete( true );
+		}
+		$state = ( new Status() )->read();
+		$this->assertSame( 499, $state['waiting'] );
+		$this->assertFalse( $state['waiting_capped'] );
+	}
+
+	/**
 	 * A storage engine other than InnoDB.
 	 */
 	public function test_not_innodb(): void {
