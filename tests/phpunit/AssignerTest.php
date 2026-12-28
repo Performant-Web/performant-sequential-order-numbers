@@ -356,6 +356,24 @@ class AssignerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The budget does not depend on what an earlier test left in the object cache (#96).
+	 *
+	 * Other test classes flush the cache, so the settings and WooCommerce's sync option are read from the
+	 * database for the first time in this test. Those reads are not part of the budget.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_query_count_with_a_cold_cache( bool $hpos ) {
+		$order = $this->order( $hpos );
+		wp_cache_flush();
+
+		$ours = $this->numbering_queries( $order )['ours'];
+
+		$this->assertLessThanOrEqual( 9, count( $ours ), implode( "\n", $ours ) );
+	}
+
+	/**
 	 * Numbers the order and returns the SQL it ran: all of it, and what is ours.
 	 *
 	 * Ours is the log without what runs inside a save of the order. Our code never saves the order, only its
@@ -365,11 +383,17 @@ class AssignerTest extends WP_UnitTestCase {
 	 * @return array{all: string[], ours: string[]}
 	 */
 	private function numbering_queries( \WC_Order $order ): array {
+		// Warm what the numbering reads from the object cache, so the count does not depend on what an earlier
+		// test flushed (#96). A cold read adds a query inside our code, and the budget has no room for one.
 		get_option( 'perfson_prefix' );
 		get_option( 'perfson_min_digits' );
 		get_option( 'perfson_suffix', '' );
 		get_option( 'perfson_date_format', 'none' );
 		get_option( 'perfson_date_separator', '' );
+		get_option( 'perfson_increment', 1 );
+		get_option( 'woocommerce_custom_orders_table_data_sync_enabled' );
+		$order->get_meta_data();
+		get_post( $order->get_id() );
 
 		$begin = static function () {
 			Storage::mark( 'save begins' );
