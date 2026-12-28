@@ -41,6 +41,17 @@ No. Orders that already have a number keep it. The plugin numbers an order the f
 
 No. The counter is updated in a single step, so parallel checkouts take different numbers. If the counter is busy, the plugin retries.
 
+= Can the number start again every year, month or day? =
+
+Yes. Under WooCommerce > Order Numbers, choose Reset: Yearly, Monthly or Daily. The number goes back to Start (1 unless you change it) when the year, month or day of the date changes. The reset needs a date at least as fine as itself, and a separator after the date. Otherwise the plugin refuses to save and says why:
+
+* "A yearly reset needs the year in the date."
+* "A monthly reset needs the month in the date."
+* "A daily reset needs the day in the date."
+* "A reset needs a separator after the date."
+
+Changing Start does not change the next number now; it is used at the next reset.
+
 = Where do I set it up? =
 
 WooCommerce > Order Numbers. Set the prefix, the next number and the minimum digits, then save. The other fields are optional.
@@ -58,6 +69,9 @@ The settings, the counter and the log are removed, unless you tick "Keep the set
 No. The plugin makes no outside requests and stores no personal data. The log holds the order number, the order ID and the ID of the user who deleted an order, not a name or an email address.
 
 == Changelog ==
+
+= 0.3.0 =
+* Reset and Start on the settings screen: start the number again every year, month or day, with the reason shown under the field when a setting is refused.
 
 = 0.1.0 =
 * First release. Numbers are given once, when an order first reaches Processing or Completed, from a counter that parallel checkouts cannot duplicate.

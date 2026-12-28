@@ -40,7 +40,7 @@ test.describe( 'Settings screen', () => {
 	test.afterAll( async ( { requestUtils } ) => {
 		await saveSettings( requestUtils, { prefix: '', min_digits: 1 } );
 		// Reset the v0.2 fields here, not at the end of their test, so a failure there cannot leak state to later specs.
-		await saveSettings( requestUtils, { suffix: '', date_format: 'none', date_separator: '', increment: 1 } );
+		await saveSettings( requestUtils, { suffix: '', date_format: 'none', date_separator: '', increment: 1, reset: 'none', reset_start: 1 } );
 		await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/orders/${ orderId }`, params: { force: true } } );
 	} );
 
@@ -126,5 +126,31 @@ test.describe( 'Settings screen', () => {
 		await page.getByRole( 'button', { name: 'Save' } ).click();
 		await expect( screen.getByText( 'The suffix can only use letters, digits, spaces and - _ / . #' ) ).toBeVisible();
 		await expect( page.getByLabel( 'Suffix' ) ).toBeFocused();
+	} );
+
+	test( 'saves a monthly reset and refuses a daily one without the day', async ( { page, requestUtils } ) => {
+		const screen = page.locator( '#perfson-settings' );
+
+		await page.goto( SCREEN );
+		await page.getByLabel( 'Date' ).selectOption( { label: 'YYYYMM' } );
+		await page.getByLabel( 'Separator' ).selectOption( { label: '-' } );
+		await page.getByLabel( 'Reset' ).selectOption( 'monthly' );
+		await page.getByLabel( 'Start', { exact: true } ).fill( '1' );
+		await page.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( screen.getByText( 'Settings saved.' ) ).toBeVisible();
+
+		await page.reload();
+		await expect( page.getByLabel( 'Date' ) ).toHaveValue( 'Ym' );
+		await expect( page.getByLabel( 'Separator' ) ).toHaveValue( '-' );
+		await expect( page.getByLabel( 'Reset' ) ).toHaveValue( 'monthly' );
+
+		const before = await requestUtils.rest< Record< string, unknown > >( { path: ROUTE } );
+		await page.getByLabel( 'Reset' ).selectOption( 'daily' );
+		await page.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( screen.locator( '.perfson-field-error' ).getByText( 'A daily reset needs the day in the date.' ) ).toBeVisible();
+		await expect( page.getByLabel( 'Reset' ) ).toBeFocused();
+		const after = await requestUtils.rest< Record< string, unknown > >( { path: ROUTE } );
+		expect( after.reset ).toBe( before.reset );
+		expect( after.date_format ).toBe( before.date_format );
 	} );
 } );

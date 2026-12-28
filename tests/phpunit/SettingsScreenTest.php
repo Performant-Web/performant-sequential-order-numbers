@@ -105,4 +105,38 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<h1>Order Numbers</h1>', $html );
 		$this->assertStringContainsString( 'id="perfson-settings"', $html );
 	}
+
+	private function screen_data(): array {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$response = rest_do_request( new \WP_REST_Request( 'GET', '/performant-sequential-order-numbers/v1/settings' ) );
+		return $response->get_data();
+	}
+
+	public function test_screen_data_has_reset_and_start_defaults() {
+		$data = $this->screen_data();
+		$this->assertSame( 'none', $data['reset'] );
+		$this->assertSame( 1, $data['reset_start'] );
+	}
+
+	public function test_screen_data_has_saved_reset_and_start() {
+		update_option( 'perfson_reset', 'monthly', false );
+		update_option( 'perfson_reset_start', 5, false );
+		$data = $this->screen_data();
+		$this->assertSame( 'monthly', $data['reset'] );
+		$this->assertSame( 5, $data['reset_start'] );
+	}
+
+	public function test_screen_stays_within_the_query_budget() {
+		update_option( 'perfson_reset', 'monthly', false );
+		ob_start();
+		SettingsScreen::render(); // Warm the caches: the budget is for a normal visit, not the first read.
+		ob_end_clean();
+		$before = get_num_queries();
+		$start  = microtime( true );
+		ob_start();
+		SettingsScreen::render();
+		ob_end_clean();
+		$this->assertLessThanOrEqual( 10, get_num_queries() - $before );
+		$this->assertLessThan( 0.3, microtime( true ) - $start );
+	}
 }

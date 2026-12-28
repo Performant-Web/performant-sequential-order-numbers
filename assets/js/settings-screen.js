@@ -27,6 +27,14 @@
 
 	const PATH = '/performant-sequential-order-numbers/v1/settings';
 
+	// The refusals that show under their field when saving (F15).
+	const RESET_FIELDS = [
+		'reset',
+		'date_format',
+		'date_separator',
+		'reset_start',
+	];
+
 	function toForm( data ) {
 		return {
 			prefix: data.prefix,
@@ -36,6 +44,8 @@
 			increment: String( data.increment ),
 			next_number: String( data.next_number ),
 			min_digits: String( data.min_digits ),
+			reset: data.reset,
+			reset_start: String( data.reset_start ),
 			keep_data: !! data.keep_data,
 		};
 	}
@@ -86,6 +96,18 @@
 		] );
 	}
 
+	function resetOptions() {
+		return options( [
+			[ __( 'None', 'performant-sequential-order-numbers' ), 'none' ],
+			[ __( 'Yearly', 'performant-sequential-order-numbers' ), 'yearly' ],
+			[
+				__( 'Monthly', 'performant-sequential-order-numbers' ),
+				'monthly',
+			],
+			[ __( 'Daily', 'performant-sequential-order-numbers' ), 'daily' ],
+		] );
+	}
+
 	function errorText( error ) {
 		return (
 			( error && error.message ) ||
@@ -100,6 +122,8 @@
 	function unsavedPath( form, loaded ) {
 		const args = Object.assign( {}, form );
 		delete args.keep_data;
+		delete args.reset;
+		delete args.reset_start;
 		if ( args.next_number === String( loaded.next_number ) ) {
 			delete args.next_number;
 		}
@@ -309,6 +333,7 @@
 		const [ form, setForm ] = useState( null );
 		const [ loadError, setLoadError ] = useState( null );
 		const [ saveError, setSaveError ] = useState( null );
+		const [ saveField, setSaveField ] = useState( null );
 		const [ saved, setSaved ] = useState( false );
 		const [ busy, setBusy ] = useState( false );
 		const [ unsaved, setUnsaved ] = useState( null );
@@ -320,6 +345,8 @@
 			increment: useRef(),
 			next_number: useRef(),
 			min_digits: useRef(),
+			reset: useRef(),
+			reset_start: useRef(),
 		};
 
 		function load() {
@@ -355,14 +382,18 @@
 
 		function fieldError( name ) {
 			const errors = unsaved && unsaved.preview_errors;
-			return errors && errors[ name ]
+			const text =
+				errors && errors[ name ]
+					? errors[ name ]
+					: saveField && saveField.name === name && saveField.text;
+			return text
 				? el(
 						'p',
 						{
 							className: 'perfson-field-error',
 							style: { color: '#cc1818', margin: '4px 0 0' },
 						},
-						errors[ name ]
+						text
 					)
 				: null;
 		}
@@ -377,6 +408,7 @@
 			setBusy( true );
 			setSaved( false );
 			setSaveError( null );
+			setSaveField( null );
 			// An untouched Next number is "no change": a new increment would make the shown number too low.
 			const body = Object.assign( {}, form );
 			if ( body.next_number === String( loaded.next_number ) ) {
@@ -389,9 +421,12 @@
 					setSaved( true );
 				} )
 				.catch( ( error ) => {
+					const name = error && error.data && error.data.field;
+					if ( name && RESET_FIELDS.includes( name ) ) {
+						setSaveField( { name, text: errorText( error ) } );
+					}
 					setSaveError( errorText( error ) );
-					const field =
-						error && error.data && fields[ error.data.field ];
+					const field = name && fields[ name ];
 					if ( field && field.current ) {
 						field.current.focus();
 					}
@@ -554,6 +589,36 @@
 					__next40pxDefaultSize: true,
 				} ),
 				fieldError( 'increment' ),
+				el( 'br' ),
+				el( SelectControl, {
+					label: __( 'Reset', 'performant-sequential-order-numbers' ),
+					value: form.reset,
+					options: resetOptions(),
+					onChange: set( 'reset' ),
+					ref: fields.reset,
+					help: __(
+						'The number goes back to Start when the year, month or day of the date changes. Needs a date at least as fine as the reset, and a separator.',
+						'performant-sequential-order-numbers'
+					),
+					__nextHasNoMarginBottom: true,
+					__next40pxDefaultSize: true,
+				} ),
+				fieldError( 'reset' ),
+				el( 'br' ),
+				el( TextControl, {
+					label: __( 'Start', 'performant-sequential-order-numbers' ),
+					value: form.reset_start,
+					onChange: set( 'reset_start' ),
+					ref: fields.reset_start,
+					inputMode: 'numeric',
+					help: __(
+						'Used at the next reset. Changing it does not change the next number now.',
+						'performant-sequential-order-numbers'
+					),
+					__nextHasNoMarginBottom: true,
+					__next40pxDefaultSize: true,
+				} ),
+				fieldError( 'reset_start' ),
 				el( 'br' ),
 				previewLines( loaded, unsaved ),
 				el( CheckboxControl, {
