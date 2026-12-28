@@ -28,4 +28,20 @@ final class DateStamp {
 		}
 		return wp_date( $format, $timestamp ) . $separator;
 	}
+
+	/**
+	 * The period a reset compares (F15): the year, month or day at the moment given, in the site's timezone.
+	 *
+	 * @param string $reset     One of Rules::RESETS.
+	 * @param int    $timestamp Unix timestamp.
+	 * @return string E.g. 2026, 202612 or 20261228; empty for none.
+	 */
+	public static function period( string $reset, int $timestamp ): string {
+		$formats = array(
+			'yearly'  => 'Y',
+			'monthly' => 'Ym',
+			'daily'   => 'Ymd',
+		);
+		return isset( $formats[ $reset ] ) ? (string) wp_date( $formats[ $reset ], $timestamp ) : '';
+	}
 }
