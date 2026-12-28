@@ -3,7 +3,7 @@
  * Uninstall, on each site of a network (SPEC §9 Data, §14).
  *
  * Always removes the "keep" choice, the schema version, the nightly clean-up and our Action Scheduler actions.
- * Unless "keep" is ticked, also removes the counter, the prefix, the minimum digits, the suffix, date format, separator, increment and the log table.
+ * Unless "keep" is ticked, also removes the counter, the prefix, the minimum digits, the suffix, date format, separator, increment, the reset rule, reset start, the counter period and the log table.
  * Never removes the number and label stored on orders (Must never 8).
  *
  * @package Performant\SequentialOrderNumbers
@@ -37,6 +37,9 @@ $perfson_uninstall_site = static function () {
 	delete_option( 'perfson_date_format' );
 	delete_option( 'perfson_date_separator' );
 	delete_option( 'perfson_increment' );
+	delete_option( 'perfson_reset' );
+	delete_option( 'perfson_reset_start' );
+	delete_option( 'perfson_counter_period' );
 	$wpdb->query( "DROP TABLE IF EXISTS `{$wpdb->prefix}perfson_log`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table; a name can't be a placeholder.
 };
 
