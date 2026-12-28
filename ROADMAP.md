@@ -6,4 +6,6 @@
 
 **v0.2 build order** (after the v0.1 milestones): Milestone 5: `Settings\Rules` and `Rest\Routes` take the four new settings, and the suffix in `Format\Label` (F11). Milestone 6: `Format\DateStamp` and the date in `Format\Label` (F12). Milestone 7: the increment in `Counter\Counter`, with the parallel and rollback tests at increment 5 (F13). Milestone 8: `Format\Preview`, the preview on the settings screen, the upgrade test from v0.1 data (F14).
 
-**Next:** feedback from the first users, a decision from Mike on reset by year, month or day (it lowers the counter, SPEC §6), then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
+**v0.3** (after v0.2): reset by year, month or day (F15), allowed only when the label carries a date at least as fine as the reset (SPEC §7 v0.3 scope, §6.2 and §6.5). The planner files its build issues from SPEC.md.
+
+**Next:** feedback from the first users, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).

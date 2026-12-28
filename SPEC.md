@@ -71,7 +71,7 @@ Demand beyond install counts is not measured (§15, 1). The 1★ topics counted 
 | --- | --- | --- |
 | Order-date prefix | **v0.2**: a date in the label, between the prefix and the number, taken at the moment the number is given (the competitor's page names the feature; how it picks the date is not on the page, §15, 9) | F12 |
 | Suffix and increment | **v0.2**: a suffix after the number; an increment from 1 to 100 | F11, F13 |
-| Yearly, monthly or daily reset | **not written into this spec**: it lowers the counter and reuses a number, which §6 forbids; it waits for Mike's decision | PR of #67 |
+| Yearly, monthly or daily reset | **v0.3**: a reset by year, month or day, only when the label carries a date at least as fine as the reset, so a full label is never given twice (§6.2, §6.5) | F15 |
 
 ## 5. Search keywords
 
@@ -86,10 +86,10 @@ How these were chosen: the competitors' names and the words in the pains above. 
 ## 6. Must never
 
 1. Give one number to two orders, however many checkouts run at the same moment.
-2. Reuse a number, including the number of an order that was cancelled, refunded, trashed or permanently deleted.
+2. Give the same label twice, including the label of an order that was cancelled, refunded, trashed or permanently deleted. Without a reset a label is a number, so a number is never reused; with a reset (F15) the date in the label keeps every label unique.
 3. Change the number of an order that has one, or give a number to an order that existed before the plugin was turned on and has not since reached a numbering status (F3).
 4. Use a number on a draft, pending, failed or cancelled-before-payment order, on a refund, on a renewal order, or on an order the `perfson_should_number_order` filter rejects (a test order).
-5. Lower the counter. The setting can only raise the next number.
+5. Lower the counter, except at a reset the owner chose (F15), which goes back to the start number only when the period in the date has changed. Otherwise the setting can only raise the next number.
 6. Change the order's WooCommerce id, its URL or any order data other than our two meta values.
 7. Add queries or code to a front-end page load, other than what is needed to show an order number the page already shows.
 8. Delete numbers stored on orders when the plugin is uninstalled.
@@ -112,7 +112,7 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | Declared compatible with HPOS and block checkout | yes |
 | Privacy: none needed (no personal data), §13 | yes |
 
-**Not doing (v1), and why:** numbering existing orders or renumbering anything (hard to undo, and the sequence of existing orders is the owner's record); a number at order creation (it would use numbers on drafts and failed orders, §8 F3); a reset by year, month or day; date, order data or text templates inside the number; a suffix or an increment other than 1; separate series (by payment method, shop, or invoice and credit note); catching up orders that were paid while the plugin was off; a number search in the REST API (§15, 3); a notice, dashboard widget or any screen other than our own.
+**Not doing (v1), and why:** numbering existing orders or renumbering anything (hard to undo, and the sequence of existing orders is the owner's record); a number at order creation (it would use numbers on drafts and failed orders, §8 F3); a reset by year, month or day (v0.3, F15, only with a date in the label); date, order data or text templates inside the number; a suffix or an increment other than 1; separate series (by payment method, shop, or invoice and credit note); catching up orders that were paid while the plugin was off; a number search in the REST API (§15, 3); a notice, dashboard widget or any screen other than our own.
 
 **v0.2 scope** (**v0.2**; the v0.1 table and the paragraph above do not change):
 
@@ -122,9 +122,16 @@ How these were chosen: the competitors' names and the words in the pains above. 
 | A date in the label, from a short list of formats (F12) | yes |
 | An increment from 1 to 100 (F13) | yes |
 | A preview of the next label on the settings screen (F14) | yes |
-| Reset by year, month or day | no, awaiting a decision (it lowers the counter, §6.2 and §6.5) |
+| Reset by year, month or day | no, in v0.3 (F15) |
 | Order data or free text templates in the number | no (order data can hold personal data) |
 | Numbering or renumbering existing orders; a number at creation; catching up orders paid while the plugin was off; separate series | no (§6.3, §6.4, hard to undo) |
+
+**v0.3 scope** (**v0.3**; the v0.1 and v0.2 tables do not change):
+
+| Capability | In v0.3 |
+| --- | --- |
+| A reset of the counter by year, month or day, only when the label has a date at least as fine as the reset (F15) | yes |
+| Anything else in the "not doing" paragraph above | no |
 
 ## 8. User flows and acceptance criteria
 
@@ -241,6 +248,21 @@ How these were chosen: the competitors' names and the words in the pains above. 
     - [ ] Given the REST read fails, then the preview shows the error text and a retry (§9 Admin UI).
     - [ ] Given a user without `manage_woocommerce`, then the route refuses with 403.
 
+15. **F15. A reset by year, month or day. (v0.3)** A Reset field with a list: none (default), `yearly`, `monthly`, `daily`; and a Start field, a whole number from 1 (default 1), the number the counter goes back to at a reset. A *period* is the year, month or day of the moment of numbering, in the site's timezone. The first order numbered in a new period gets the start number; later orders in that period get the counter plus the increment (F13). A reset is allowed only when the date in the label is at least as fine as the reset: `yearly` needs `YYYY`, `YY`, `YYYYMM`, `YYMM`, `YYYYMMDD` or `YYMMDD`; `monthly` needs `YYYYMM`, `YYMM`, `YYYYMMDD` or `YYMMDD`; `daily` needs `YYYYMMDD` or `YYMMDD`. Any other pair is refused with the reason (e.g. "A yearly reset needs the year in the date.").
+    - [ ] Given reset `none` (default), then the counter only rises, as in v0.2, and the period is not read or written.
+    - [ ] Given reset `monthly`, date `YYYYMM`, separator `-`, minimum digits 4, and the counter at 1050 in December 2026, when the first order in January 2027 is numbered, then its label is `WEB-202701-0001` and the counter becomes 1. The December label `WEB-202612-1050` is unchanged.
+    - [ ] Given the same reset, when a second order in January 2027 is numbered, then it gets 2; within a period the counter never goes down.
+    - [ ] Given 23:59 on 31 December and then 00:01 on 1 January in the site's timezone, with reset `daily` and date `YYYYMMDD`, then the second order gets the start number under the new date.
+    - [ ] Given reset `daily` with date `none`, or `monthly` with date `YYYY`, or any pair the rule above refuses, then the save is refused with the reason (REST: 400) and nothing changes.
+    - [ ] Given reset `daily` and date `YYMMDD` are saved, when the owner then changes the date to `none` alone, then that change is refused and the screen says the reset needs a date.
+    - [ ] Given a period with no numbered orders, then the next order in a later period still gets the start number; a period is compared with the stored period, not counted.
+    - [ ] Given the site's clock or timezone moves so that the new period is earlier than the stored one, then no reset happens and the counter keeps rising; the counter never goes down.
+    - [ ] Given the owner changes Start while orders are numbered, then the counter is not changed; Start applies at the next reset only. The F13 next-number rule applies within the current period.
+    - [ ] Given a reset, then the counter and the stored period are read and written in the numbering transaction under the same row lock (§9); an exception restores both (F3). Orders numbered in earlier periods keep their labels (F12).
+    - [ ] Given 20 orders that reach Processing at once across a period boundary, then they receive 20 different labels, and each label is unique because its date differs or its number does (§6.1, §6.2).
+    - [ ] Given the preview (F14) with a reset, then it shows the label the next order would get: the start number if the period has changed since the last number, otherwise the next number. It writes nothing, and the counter and the period are the same before and after.
+    - [ ] Given a user without `manage_woocommerce`, or no nonce, then the route refuses with 403.
+
 ## 9. Design
 
 **Components** (thin plugin, fat core: C1 bootstrap and HPOS declaration, C2 settings, C3 admin UI kit, C4 REST base, C5 job runner, C6 event log come from the core and are not listed; C12 lifecycle is the plugin's own `Lifecycle`, row 16):
@@ -336,6 +358,20 @@ No new table, no new order meta: `_perfson_number` stays the integer and `_perfs
 | `src/Counter/*` | F13 | administrator (the work itself has no user) |
 | `src/Admin/*`, `src/Rest/*` | F11 to F14 | shop_manager, administrator, customer (refused) |
 
+**v0.3 additions to the design** (**v0.3**; no new component, so §9's list stays as it is).
+
+v0.3 extends three existing components: `Settings\Rules` (the reset and the start, and the rule that the date is at least as fine as the reset), `Counter\Counter` (the period check and the reset, in the same transaction as the number), `Format\Preview` (the reset-aware next label). `Rest\Routes` takes the two fields in `GET` and `POST /settings`; `Admin\SettingsScreen` shows them. Assigner, Triggers, Retry, filters and search stay as they are.
+
+**Data added in v0.3.**
+
+| Setting | Where stored | Default | Removed on uninstall? |
+| --- | --- | --- | --- |
+| `perfson_reset` (`none`, `yearly`, `monthly`, `daily`) | option | `none` | yes, unless "keep" |
+| `perfson_reset_start` | option | 1 | yes, unless "keep" |
+| `perfson_counter_period` (the period text last counted, e.g. `202612`) | option | empty | yes, unless "keep" |
+
+**How a number is given in v0.3.** With reset `none`, the v0.2 steps are unchanged and the period is not read. With a reset, the numbering transaction reads the counter and the period under the same row lock. If the current period differs from the stored one and is later, the number given is the start number, the counter is set to it (it is the last number given, as in v0.2), and the period is written; if it is the same, the counter rises by the increment as in v0.2; if it is earlier, the counter rises and the period is kept. The date text is still made before the transaction opens. The counter is never lowered except by such a reset.
+
 ## 10. Performance budget
 
 | Context | Budget | How measured |
@@ -377,10 +413,10 @@ No new table, no new order meta: `_perfson_number` stays the integer and `_perfs
 | F2 | PHPUnit `assign` | one number per order, padding, direct Completed, double webhook |
 | F5 | PHPUnit + Playwright `search` | list search on HPOS and legacy; tracking form |
 | Must never 1, F6 | PHPUnit `parallel` (20 processes) | consecutive, unique numbers |
-| Must never 2 | PHPUnit `never-reuse` | after delete, trash and cancel, the next number is higher than every earlier one |
+| Must never 2 | PHPUnit `never-reuse` | after delete, trash and cancel, the next label is not any earlier label (with a reset, the date makes it different) |
 | Must never 3 | PHPUnit `old-orders` | orders paid before activation stay unnumbered |
 | Must never 4 | PHPUnit `not-numbered` | draft, pending, failed, refund, renewal, filter-rejected |
-| Must never 5 | PHPUnit `raise-only` | lowering is refused |
+| Must never 5 | PHPUnit `raise-only` | lowering is refused, except at a reset with a period change (F15) |
 | Must never 6 | PHPUnit `only-our-meta` | order id, URL and other data unchanged |
 | Must never 7 | PHPUnit `zero-queries` | +0 queries on a front-end page that shows no order |
 | Must never 8, F10 | PHPUnit `uninstall` | meta stays; options removed unless "keep" |
@@ -407,18 +443,32 @@ Edge cases: a prefix with a trailing space or only digits; minimum digits 12 and
 | F11 to F14 | PHPUnit `old-labels-upgrade` | with v0.1 data, every label and the counter are unchanged after the upgrade and the defaults give v0.1 labels |
 | Must never 9 | PHPUnit `no-outside-calls` | still no HTTP request with v0.2 on |
 
+**v0.3 tests** (**v0.3**):
+
+| Flow # | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F15 | PHPUnit `reset` | a reset once per period; start number; the counter rises within a period; an earlier period never resets; reset `none` leaves the period unread |
+| F15 | PHPUnit `reset-rule` | each reset with each date format: the allowed pairs save, the others are refused with the reason; date change alone refused when a reset needs it |
+| F15, Must never 1 | PHPUnit `parallel-reset` (20 processes, clock set across a period boundary) | 20 unique labels, no duplicates |
+| F15, F3 | PHPUnit `rollback-reset` | an exception restores the counter and the period together |
+| F14, F15 | PHPUnit `preview` | reset-aware preview equals the real label; counter and period unchanged |
+| F15 | PHPUnit `zero-queries` | the v0.2 and v0.3 budget lines hold |
+
 ## 13. Privacy, security and outside connections
 
 - **External requests:** none. Never telemetry. Readme "External services": "This plugin makes no outside requests."
 - **Personal data stored:** none. The log lines hold the order number, the order id and the id of the user who deleted it. It is a user id, not a name or an email; no exporter or eraser row is registered for it (provisional, §15, 7).
 - **Capability and nonce:** the screen and the routes need `manage_woocommerce`; every write needs a nonce. Output escaped. The prefix is stored sanitised and escaped on output; the routes take numbers and short text, never URLs or code. Searches use prepared statements.
 - **v0.2 (v0.2):** still no outside request and no personal data. The suffix is sanitised and escaped like the prefix; the date format and the separator are accepted only from fixed lists; the increment is an integer from 1 to 100 and goes into SQL as a prepared integer.
+- **v0.3 (v0.3):** still no outside request and no personal data. The reset is accepted only from its fixed list, and the start is a whole number that goes into SQL as a prepared integer.
 
 ## 14. Install, upgrade, deactivate, uninstall
 
 Install creates the options with the counter at 0, and schedules the nightly clean-up. When the counter option is missing but orders already hold numbers (a reinstall after an uninstall without "keep"), install sets the counter to the highest `_perfson_number` stored on any order, HPOS and legacy storage, so no number is given twice (Must never 2). Upgrade runs by `perfson_db_version`; no released version exists. **Deactivate** keeps all data and removes the nightly clean-up; orders reaching a numbering status while the plugin is off get no number and no catch-up is made (F3, F9). **Uninstall** always removes the nightly clean-up and our scheduled actions (group `perfson`), and removes the options and the log unless "keep" is ticked; it never removes the number and label stored on orders (Must never 8). The "keep" choice itself is always removed. The readme says that after uninstall orders show WooCommerce's own numbers again.
 
 **v0.2 (v0.2).** Upgrade from v0.1 creates no option on its own; a missing v0.2 option reads as its default, so every v0.1 label and the counter stay as they were. Uninstall removes the four new options unless "keep" is ticked; the number and label on orders stay.
+
+**v0.3 (v0.3).** Upgrade from v0.2 creates no option on its own; a missing reset option reads as `none` and the start as 1, so every v0.2 label and the counter stay as they were, and the period is not written until a reset is chosen. Uninstall removes the three new options unless "keep" is ticked; the number and label on orders stay.
 
 ## 15. Open questions
 
@@ -441,6 +491,7 @@ Install creates the options with the counter at 0, and schedules the nightly cle
 8. Which MySQL and MariaDB versions the transaction and lock-wait setting were tested on, and the wait limit of 5 seconds: the developer measures against the large fixture and the budgets in §10, which are starting points.
 
 9. **(v0.2)** Which date the competitor's order-date prefix uses (the order's creation date or another) is not on its page. v0.2 uses the day the number is given, so dates never go backwards as numbers go up. If owners expect the order's creation date, that is a later change.
+10. **(v0.3)** With a reset, two labels could in principle look alike across a date-format change, when the separator is empty and the digits run together (e.g. daily `YYYYMMDD` then monthly `YYYYMM`). F15 keeps every label unique within the rules above, but the owner may want a separator forced when a reset is on. Not decided here; the v0.3 build issue can settle it with a test.
    - **Answered (2026-12-26):** tested on MariaDB 10.11 (`mariadb:10.11` from `.dev.env`; server 10.11.20). `ParallelTest` starts 20 processes at one moment; the counter row was held at most 4.7 ms at the 95th percentile (nearest rank, the 19th of 20; measured in the test's worker as an upper bound), inside the 50 ms budget of §10. The transaction sets `innodb_lock_wait_timeout` to 5 and restores it (asserted by `CounterTest` and `TransactionTest`). The nightly matrix (MySQL 8.0 and 8.4, the large fixture) runs the same test; no figures are claimed for it here.
 
 ## 16. Sources
