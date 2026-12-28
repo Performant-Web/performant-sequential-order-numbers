@@ -126,12 +126,12 @@ final class EventLog {
 	 */
 	private function trim_to_cap( string $table, float $deadline ): void {
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table.
-		$excess = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" ) - self::MAX_ROWS;
+		// %i takes the identifier escaped, which Plugin Check needs to see; the name stays our own table.
+		$excess = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ) - self::MAX_ROWS; // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Our own table, counted once per trim.
 		while ( $excess > 0 && microtime( true ) < $deadline ) {
 			$batch = min( self::BATCH_SIZE, $excess );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table.
-			$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM `{$table}` ORDER BY id ASC LIMIT %d", $batch ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Our own table.
+			$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i ORDER BY id ASC LIMIT %d', $table, $batch ) );
 			if ( ! is_int( $deleted ) || $deleted < 1 ) {
 				return;
 			}
