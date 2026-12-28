@@ -356,19 +356,21 @@ class AssignerTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The budget does not depend on what an earlier test left in the object cache (#96).
+	 * Flushes the object cache, then counts our queries with our own options read from the database.
 	 *
-	 * Other test classes flush the cache, so the settings and WooCommerce's sync option are read from the
-	 * database for the first time in this test. Those reads are not part of the budget.
+	 * Other test classes leave the cache warm or cold, so #96's count depended on the order of the tests. Here
+	 * the cache is flushed and only WooCommerce's own reads are warmed (they are outside the budget, SPEC §10).
+	 * Our options are not warmed, so a cold read of one of them counts: if the honest count is above 9, the
+	 * extra query is ours and must be fixed in src/Assign/, not by raising the budget.
 	 *
 	 * @dataProvider storage_modes
 	 * @param bool $hpos True for HPOS storage.
 	 */
-	public function test_query_count_with_a_cold_cache( bool $hpos ) {
+	public function test_query_count_after_a_cache_flush( bool $hpos ) {
 		$order = $this->order( $hpos );
 		wp_cache_flush();
 
-		$ours = $this->numbering_queries( $order )['ours'];
+		$ours = $this->numbering_queries( $order, false )['ours'];
 
 		$this->assertLessThanOrEqual( 9, count( $ours ), implode( "\n", $ours ) );
 	}
@@ -379,21 +381,25 @@ class AssignerTest extends WP_UnitTestCase {
 	 * Ours is the log without what runs inside a save of the order. Our code never saves the order, only its
 	 * meta, so a save is WooCommerce's own work.
 	 *
-	 * @param \WC_Order $order The order to number.
+	 * @param \WC_Order $order     The order to number.
+	 * @param bool      $warm_ours True to warm our options in the object cache first (#96). False leaves them as
+	 *                             the test found them, so their reads are counted.
 	 * @return array{all: string[], ours: string[]}
 	 */
-	private function numbering_queries( \WC_Order $order ): array {
-		// Warm what the numbering reads from the object cache, so the count does not depend on what an earlier
-		// test flushed (#96). A cold read adds a query inside our code, and the budget has no room for one.
-		get_option( 'perfson_prefix' );
-		get_option( 'perfson_min_digits' );
-		get_option( 'perfson_suffix', '' );
-		get_option( 'perfson_date_format', 'none' );
-		get_option( 'perfson_date_separator', '' );
-		get_option( 'perfson_increment', 1 );
+	private function numbering_queries( \WC_Order $order, bool $warm_ours = true ): array {
+		// WooCommerce's own reads are warmed in every case: they are outside the budget (SPEC §10).
 		get_option( 'woocommerce_custom_orders_table_data_sync_enabled' );
 		$order->get_meta_data();
 		get_post( $order->get_id() );
+		if ( $warm_ours ) {
+			// Warm our reads too, so the count does not depend on what an earlier test flushed (#96).
+			get_option( 'perfson_prefix' );
+			get_option( 'perfson_min_digits' );
+			get_option( 'perfson_suffix', '' );
+			get_option( 'perfson_date_format', 'none' );
+			get_option( 'perfson_date_separator', '' );
+			get_option( 'perfson_increment', 1 );
+		}
 
 		$begin = static function () {
 			Storage::mark( 'save begins' );
