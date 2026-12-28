@@ -1,6 +1,6 @@
 <?php
 /**
- * Validates the three numbering settings. Each method returns the clean value or a WP_Error that names the field.
+ * Validates the numbering settings. Each method returns the clean value or a WP_Error that names the field.
  *
  * @package Performant\SequentialOrderNumbers
  */
@@ -30,6 +30,16 @@ final class Rules {
 	private const MAX_NUMBER_DIGITS = 15;
 
 	private const MAX_MIN_DIGITS = 12;
+
+	/**
+	 * The resets (SPEC F15), with the date formats each one needs: the date must be at least as fine as the reset.
+	 */
+	private const RESET_NEEDS = array(
+		'none'    => array(),
+		'yearly'  => array( 'Y', 'y', 'Ym', 'ym', 'Ymd', 'ymd' ),
+		'monthly' => array( 'Ym', 'ym', 'Ymd', 'ymd' ),
+		'daily'   => array( 'Ymd', 'ymd' ),
+	);
 
 	/**
 	 * Checks the prefix. Length and characters are checked on the raw text, before sanitising, so a
@@ -175,6 +185,71 @@ final class Rules {
 			);
 		}
 		return (int) $text;
+	}
+
+	/**
+	 * Checks the reset: one of the fixed list.
+	 *
+	 * @param mixed $raw The value as sent.
+	 * @return string|WP_Error
+	 */
+	public static function reset( $raw ) {
+		if ( ! is_string( $raw ) || ! isset( self::RESET_NEEDS[ $raw ] ) ) {
+			return self::error( 'perfson_reset_invalid', __( 'Choose a reset from the list.', 'performant-sequential-order-numbers' ), 'reset' );
+		}
+		return $raw;
+	}
+
+	/**
+	 * Checks the start: a whole number from 1 to 15 digits, like the next number.
+	 *
+	 * @param mixed $raw The start as entered.
+	 * @return int|WP_Error
+	 */
+	public static function reset_start( $raw ) {
+		$text = is_int( $raw ) || is_string( $raw ) ? trim( (string) $raw ) : '';
+		if ( 1 !== preg_match( '/^[0-9]{1,' . self::MAX_NUMBER_DIGITS . '}$/', $text ) || (int) $text < 1 ) {
+			return self::error(
+				'perfson_reset_start_invalid',
+				__( 'The start must be a whole number from 1 to 999999999999999.', 'performant-sequential-order-numbers' ),
+				'reset_start'
+			);
+		}
+		return (int) $text;
+	}
+
+	/**
+	 * Checks the reset against the date and the separator that will be saved (F15, SPEC §15 q10). The refusal
+	 * names the field the owner changed: the reset if it changed, else the date or the separator.
+	 *
+	 * @param string $reset     The reset after the save.
+	 * @param string $format    The date format after the save.
+	 * @param string $separator The separator after the save.
+	 * @param string $changed   The field to blame when the reset itself did not change: date_format or date_separator.
+	 * @return true|WP_Error
+	 */
+	public static function reset_pair( string $reset, string $format, string $separator, string $changed = 'reset' ) {
+		if ( 'none' === $reset || ! isset( self::RESET_NEEDS[ $reset ] ) ) {
+			return true;
+		}
+		if ( ! in_array( $format, self::RESET_NEEDS[ $reset ], true ) ) {
+			$reasons = array(
+				'none'    => '',
+				'yearly'  => __( 'A yearly reset needs the year in the date.', 'performant-sequential-order-numbers' ),
+				'monthly' => __( 'A monthly reset needs the month in the date.', 'performant-sequential-order-numbers' ),
+				'daily'   => __( 'A daily reset needs the day in the date.', 'performant-sequential-order-numbers' ),
+			);
+			return self::error( 'perfson_reset_needs_date', $reasons[ $reset ], 'reset' === $changed ? 'reset' : 'date_format' );
+		}
+		if ( '' === $separator ) {
+			// Every separator is a non-digit, so date texts of different lengths can't run into the number (§6.2).
+			return self::error(
+				'perfson_reset_needs_separator',
+				__( 'A reset needs a separator after the date.', 'performant-sequential-order-numbers' ),
+				'reset' === $changed ? 'reset' : 'date_separator'
+			);
+		}
+		return true;
 	}
 
 	/**

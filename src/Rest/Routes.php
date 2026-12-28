@@ -9,6 +9,7 @@ namespace Performant\SequentialOrderNumbers\Rest;
 
 use Performant\SequentialOrderNumbers\Admin\Status;
 use Performant\SequentialOrderNumbers\Counter\Counter;
+use Performant\SequentialOrderNumbers\Format\DateStamp;
 use Performant\SequentialOrderNumbers\Format\Preview;
 use Performant\SequentialOrderNumbers\Settings\Rules;
 use WP_Error;
@@ -22,6 +23,8 @@ use WP_REST_Server;
 final class Routes {
 
 	private const NAMESPACE = 'performant-sequential-order-numbers/v1';
+
+	private const SETTING_OPTIONS = array( 'perfson_prefix', 'perfson_min_digits', 'perfson_suffix', 'perfson_date_format', 'perfson_date_separator', 'perfson_increment', 'perfson_reset', 'perfson_reset_start', 'perfson_keep_data' );
 
 	/**
 	 * Hook the routes.
@@ -55,6 +58,8 @@ final class Routes {
 						'date_format'    => array( 'type' => 'string' ),
 						'date_separator' => array( 'type' => 'string' ),
 						'increment'      => array( 'type' => array( 'string', 'integer' ) ),
+						'reset'          => array( 'type' => 'string' ),
+						'reset_start'    => array( 'type' => array( 'string', 'integer' ) ),
 						'keep_data'      => array( 'type' => 'boolean' ),
 					),
 				),
@@ -110,6 +115,8 @@ final class Routes {
 			'date_format'    => 'date_format',
 			'date_separator' => 'date_separator',
 			'increment'      => 'increment',
+			'reset'          => 'reset',
+			'reset_start'    => 'reset_start',
 		);
 		foreach ( $v02 as $field => $method ) {
 			if ( $request->has_param( $field ) ) {
@@ -139,6 +146,12 @@ final class Routes {
 				return $value;
 			}
 		}
+		$saved_reset = self::saved_reset();
+		$reset       = isset( $clean['perfson_reset'] ) && is_string( $clean['perfson_reset'] ) ? $clean['perfson_reset'] : $saved_reset;
+		$pair        = self::check_reset_pair( $clean, $reset, $saved_reset );
+		if ( is_wp_error( $pair ) ) {
+			return $pair;
+		}
 
 		if ( null !== $next && ! $counter->raise_to( $next - $increment ) ) {
 			// A checkout took numbers since we read the counter.
@@ -154,7 +167,42 @@ final class Routes {
 		if ( $request->has_param( 'keep_data' ) ) {
 			update_option( 'perfson_keep_data', $request->get_param( 'keep_data' ) ? 1 : 0, false );
 		}
+		// A new reset starts counting in this period, and a next number typed now belongs to this period, so
+		// neither is reset to Start on the next order (F15). Start alone, or a save to none, keeps the period.
+		if ( 'none' !== $reset && ( $reset !== $saved_reset || null !== $next ) ) {
+			update_option( 'perfson_counter_period', DateStamp::period( $reset, time() ), false );
+		}
 		return new WP_REST_Response( self::current() );
+	}
+
+	/**
+	 * The saved reset; a missing or unknown value reads as none (SPEC §14 v0.3).
+	 *
+	 * @return string
+	 */
+	private static function saved_reset(): string {
+		$reset = get_option( 'perfson_reset', 'none' );
+		return is_string( $reset ) && ! is_wp_error( Rules::reset( $reset ) ) ? $reset : 'none';
+	}
+
+	/**
+	 * The reset rule on the values after the save, blaming the field that changed (F15).
+	 *
+	 * @param array<string, mixed> $clean       The validated values posted, by option name.
+	 * @param string               $reset       The reset after the save.
+	 * @param string               $saved_reset The reset saved now.
+	 * @return true|WP_Error
+	 */
+	private static function check_reset_pair( array $clean, string $reset, string $saved_reset ) {
+		$format    = (string) ( $clean['perfson_date_format'] ?? get_option( 'perfson_date_format', 'none' ) );
+		$separator = (string) ( $clean['perfson_date_separator'] ?? get_option( 'perfson_date_separator', '' ) );
+		$changed   = 'date_separator';
+		if ( $reset !== $saved_reset ) {
+			$changed = 'reset';
+		} elseif ( (string) get_option( 'perfson_date_format', 'none' ) !== $format ) {
+			$changed = 'date_format';
+		}
+		return Rules::reset_pair( $reset, $format, $separator, $changed );
 	}
 
 	/**
@@ -164,6 +212,8 @@ final class Routes {
 	 * @return array<string, mixed>
 	 */
 	private static function current( ?WP_REST_Request $request = null ): array {
+		// One query for every setting, so the v0.3 options add none to the screen's budget (SPEC §10).
+		wp_prime_option_caches( self::SETTING_OPTIONS );
 		$last      = ( new Counter() )->last();
 		$increment = (int) get_option( 'perfson_increment', 1 );
 		$saved     = self::saved_settings( $increment );
@@ -175,6 +225,8 @@ final class Routes {
 			'date_format'      => (string) get_option( 'perfson_date_format', 'none' ),
 			'date_separator'   => (string) get_option( 'perfson_date_separator', '' ),
 			'increment'        => $increment,
+			'reset'            => self::saved_reset(),
+			'reset_start'      => max( 1, (int) get_option( 'perfson_reset_start', 1 ) ),
 			'keep_data'        => (bool) get_option( 'perfson_keep_data', false ),
 			'last_number'      => $last,
 			'highest_order_id' => self::highest_order_id(),

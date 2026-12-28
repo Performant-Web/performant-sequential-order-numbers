@@ -76,4 +76,30 @@ class DateStampTest extends WP_UnitTestCase {
 		// 2026-12-26 20:00 UTC is 2026-12-27 01:30 at +5:30.
 		$this->assertSame( '20261227-', DateStamp::text( 'Ymd', '-', gmmktime( 20, 0, 0, 12, 26, 2026 ) ) );
 	}
+
+	/**
+	 * 23:59 on 31 December in Toronto (04:59 UTC on 1 January) is still 2026 there.
+	 *
+	 * @return array
+	 */
+	public function period_cases(): array {
+		return array(
+			array( 'none', '' ),
+			array( 'yearly', '2026' ),
+			array( 'monthly', '202612' ),
+			array( 'daily', '20261231' ),
+			array( 'weekly', '' ),
+		);
+	}
+
+	/**
+	 * The period text for each reset, in the site's timezone.
+	 *
+	 * @dataProvider period_cases
+	 * @param string $reset    The reset.
+	 * @param string $expected The period text.
+	 */
+	public function test_period( string $reset, string $expected ) {
+		$this->assertSame( $expected, DateStamp::period( $reset, gmmktime( 4, 59, 0, 1, 1, 2027 ) ) );
+	}
 }
