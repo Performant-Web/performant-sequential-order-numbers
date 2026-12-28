@@ -104,6 +104,54 @@ class UninstallTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_the_v03_reset_options_go_without_keep_and_stay_with_keep() {
+		update_option( 'perfson_reset', 'monthly' );
+		update_option( 'perfson_reset_start', 5 );
+		update_option( 'perfson_counter_period', '202612' );
+
+		$this->uninstall();
+
+		$this->assertFalse( get_option( 'perfson_reset' ) );
+		$this->assertFalse( get_option( 'perfson_reset_start' ) );
+		$this->assertFalse( get_option( 'perfson_counter_period' ) );
+		$this->assertSame( '1050', get_post_meta( $this->order_id, '_perfson_number', true ) );
+
+		update_option( 'perfson_keep_data', 1 );
+		update_option( 'perfson_reset', 'monthly' );
+		update_option( 'perfson_reset_start', 5 );
+		update_option( 'perfson_counter_period', '202612' );
+
+		$this->uninstall();
+
+		$this->assertSame( 'monthly', get_option( 'perfson_reset' ) );
+		$this->assertSame( '5', get_option( 'perfson_reset_start' ) );
+		$this->assertSame( '202612', get_option( 'perfson_counter_period' ) );
+	}
+
+	public function test_on_multisite_each_sites_v03_reset_options_go() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a multisite install (bin/check --gate runs it).' );
+		}
+		$other = self::factory()->blog->create();
+		foreach ( array( get_current_blog_id(), $other ) as $blog_id ) {
+			switch_to_blog( (int) $blog_id );
+			update_option( 'perfson_reset', 'yearly' );
+			update_option( 'perfson_reset_start', 3 );
+			update_option( 'perfson_counter_period', '2026' );
+			restore_current_blog();
+		}
+
+		$this->uninstall();
+
+		foreach ( array( get_current_blog_id(), $other ) as $blog_id ) {
+			switch_to_blog( (int) $blog_id );
+			$this->assertFalse( get_option( 'perfson_reset' ), "blog {$blog_id}" );
+			$this->assertFalse( get_option( 'perfson_reset_start' ), "blog {$blog_id}" );
+			$this->assertFalse( get_option( 'perfson_counter_period' ), "blog {$blog_id}" );
+			restore_current_blog();
+		}
+	}
+
 	private function uninstall(): void {
 		include PERFSON_DIR . '/uninstall.php';
 		wp_cache_flush();
