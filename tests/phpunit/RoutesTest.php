@@ -367,7 +367,7 @@ class RoutesTest extends WP_UnitTestCase {
 
 	public function test_without_a_nonce_the_shop_manager_gets_403() {
 		// What a cookie login without a nonce does: WordPress drops the user before the route runs.
-		$GLOBALS['wp_rest_auth_cookie'] = true;
+		$GLOBALS['wp_rest_auth_cookie'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WordPress's own global.
 		unset( $_REQUEST['_wpnonce'] );
 		rest_cookie_check_errors( null );
 		unset( $GLOBALS['wp_rest_auth_cookie'] );
