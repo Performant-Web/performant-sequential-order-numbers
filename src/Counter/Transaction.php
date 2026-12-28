@@ -35,7 +35,7 @@ final class Transaction {
 	 */
 	public function begin(): bool {
 		global $wpdb;
-		$set = $wpdb->query( sprintf( 'SET @perfson_wait = @@SESSION.innodb_lock_wait_timeout, SESSION innodb_lock_wait_timeout = %d', $this->wait_seconds ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- A session setting, an integer.
+		$set = $wpdb->query( $wpdb->prepare( 'SET @perfson_wait = @@SESSION.innodb_lock_wait_timeout, SESSION innodb_lock_wait_timeout = %d', $this->wait_seconds ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A session setting, an integer.
 		return false !== $set && false !== $wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
@@ -45,7 +45,7 @@ final class Transaction {
 	 * @return bool False when the commit failed.
 	 */
 	public function commit(): bool {
-		return $this->finish( 'COMMIT' );
+		return $this->finish( true );
 	}
 
 	/**
@@ -54,19 +54,20 @@ final class Transaction {
 	 * @return bool False when the rollback failed.
 	 */
 	public function rollback(): bool {
-		return $this->finish( 'ROLLBACK' );
+		return $this->finish( false );
 	}
 
 	/**
 	 * Ends the transaction; the wait limit is restored even when that fails.
 	 *
-	 * @param string $statement COMMIT or ROLLBACK.
+	 * @param bool $commit True to COMMIT, false to ROLLBACK.
 	 * @return bool
 	 */
-	private function finish( string $statement ): bool {
+	private function finish( bool $commit ): bool {
 		global $wpdb;
 		try {
-			$ended = false !== $wpdb->query( $statement ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- A fixed keyword.
+			// Two fixed literals rather than a variable keyword: nothing unchecked reaches the query.
+			$ended = false !== ( $commit ? $wpdb->query( 'COMMIT' ) : $wpdb->query( 'ROLLBACK' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Fixed keywords.
 		} finally {
 			$restored = $wpdb->query( 'SET SESSION innodb_lock_wait_timeout = @perfson_wait' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
