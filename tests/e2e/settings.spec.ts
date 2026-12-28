@@ -5,7 +5,17 @@ import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 const SCREEN = '/wp-admin/admin.php?page=perfson-order-numbers';
 const ROUTE = '/performant-sequential-order-numbers/v1/settings';
 
-type Settings = { prefix: string; next_number: number; min_digits: number; last_number: number; highest_order_id: number | null };
+type Settings = {
+	prefix: string;
+	next_number: number;
+	min_digits: number;
+	suffix: string;
+	date_format: string;
+	date_separator: string;
+	increment: number;
+	last_number: number;
+	highest_order_id: number | null;
+};
 
 const settings = ( requestUtils: RequestUtils ) => requestUtils.rest< Settings >( { path: ROUTE } );
 const saveSettings = ( requestUtils: RequestUtils, data: Record< string, unknown > ) =>
@@ -29,6 +39,8 @@ test.describe( 'Settings screen', () => {
 
 	test.afterAll( async ( { requestUtils } ) => {
 		await saveSettings( requestUtils, { prefix: '', min_digits: 1 } );
+		// Reset the v0.2 fields here, not at the end of their test, so a failure there cannot leak state to later specs.
+		await saveSettings( requestUtils, { suffix: '', date_format: 'none', date_separator: '', increment: 1 } );
 		await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/orders/${ orderId }`, params: { force: true } } );
 	} );
 
@@ -78,9 +90,22 @@ test.describe( 'Settings screen', () => {
 
 	test( 'saves suffix, date, separator and increment, and refuses a bad suffix', async ( { page, requestUtils } ) => {
 		const screen = page.locator( '#perfson-settings' );
+		// Read the stored values before any edit: the suite is serial and shares state, so no factory defaults are assumed.
+		const stored = await settings( requestUtils );
+
 		await page.goto( SCREEN );
 		const separator = page.getByLabel( 'Separator' );
-		// Separator does nothing without a date (SPEC F12), so it is disabled.
+		await expect( page.getByLabel( 'Suffix' ) ).toHaveValue( stored.suffix );
+		await expect( page.getByLabel( 'Date' ) ).toHaveValue( stored.date_format );
+		await expect( separator ).toHaveValue( stored.date_separator );
+		await expect( page.getByLabel( 'Increment' ) ).toHaveValue( String( stored.increment ) );
+		// Separator does nothing without a date (SPEC F12), so it is disabled while Date is None.
+		if ( stored.date_format === 'none' ) {
+			await expect( separator ).toBeDisabled();
+		} else {
+			await expect( separator ).toBeEnabled();
+		}
+
 		await page.getByLabel( 'Date' ).selectOption( 'none' );
 		await expect( separator ).toBeDisabled();
 
@@ -101,7 +126,5 @@ test.describe( 'Settings screen', () => {
 		await page.getByRole( 'button', { name: 'Save' } ).click();
 		await expect( screen.getByText( 'The suffix can only use letters, digits, spaces and - _ / . #' ) ).toBeVisible();
 		await expect( page.getByLabel( 'Suffix' ) ).toBeFocused();
-
-		await saveSettings( requestUtils, { suffix: '', date_format: 'none', date_separator: '', increment: 1 } );
 	} );
 } );
