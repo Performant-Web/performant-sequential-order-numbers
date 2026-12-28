@@ -7,7 +7,7 @@
 | Slug | `performant-sequential-order-numbers` (free on WordPress.org: not found by search, checked 2026-12-25; recheck before submission) |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-26 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`); WooCommerce: the floor in that file |
 | Research | factory `research/performant-sequential-order-numbers.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -416,7 +416,7 @@ Edge cases: a prefix with a trailing space or only digits; minimum digits 12 and
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-Install creates the options with the counter at 0, and schedules the nightly clean-up. When the counter option is missing but orders already hold numbers (a reinstall after an uninstall without "keep"), install sets the counter to the highest `_perfson_number` stored on any order, HPOS and legacy storage, so no number is given twice (Must never 2). Upgrade runs by `perfson_db_version`; no released version exists. **Deactivate** keeps all data and removes the nightly clean-up; orders reaching a numbering status while the plugin is off get no number and no catch-up is made (F3, F9). **Uninstall** removes the options, the log and the scheduled actions unless "keep" is ticked; it never removes the number and label stored on orders (Must never 8). The readme says that after uninstall orders show WooCommerce's own numbers again.
+Install creates the options with the counter at 0, and schedules the nightly clean-up. When the counter option is missing but orders already hold numbers (a reinstall after an uninstall without "keep"), install sets the counter to the highest `_perfson_number` stored on any order, HPOS and legacy storage, so no number is given twice (Must never 2). Upgrade runs by `perfson_db_version`; no released version exists. **Deactivate** keeps all data and removes the nightly clean-up; orders reaching a numbering status while the plugin is off get no number and no catch-up is made (F3, F9). **Uninstall** always removes the nightly clean-up and our scheduled actions (group `perfson`), and removes the options and the log unless "keep" is ticked; it never removes the number and label stored on orders (Must never 8). The "keep" choice itself is always removed. The readme says that after uninstall orders show WooCommerce's own numbers again.
 
 **v0.2 (v0.2).** Upgrade from v0.1 creates no option on its own; a missing v0.2 option reads as its default, so every v0.1 label and the counter stay as they were. Uninstall removes the four new options unless "keep" is ticked; the number and label on orders stay.
 
