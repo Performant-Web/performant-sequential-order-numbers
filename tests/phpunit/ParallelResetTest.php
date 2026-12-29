@@ -85,6 +85,17 @@ class ParallelResetTest extends WP_UnitTestCase {
 		}
 		$this->assertCount( 20, array_filter( $labels ), 'Every order is numbered.' );
 		$this->assertCount( 20, array_unique( $labels ), 'No label is given twice: ' . implode( ', ', $labels ) );
+
+		// Proves the workers used the test clocks: a worker that ignored its clock would get the real day's date.
+		// Which December worker gets which date is not asserted; every January worker must give a January label.
+		$january = 0;
+		foreach ( $labels as $label ) {
+			$this->assertSame( 1, preg_match( '/^(20261231|20270101)-/', $label ), 'Unexpected date in label: ' . $label );
+			if ( 0 === strpos( $label, '20270101-' ) ) {
+				++$january;
+			}
+		}
+		$this->assertGreaterThanOrEqual( 10, $january, 'Labels with the 1 January date: ' . $january );
 		$this->assertSame( '20270101', (string) $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'perfson_counter_period'" ) );
 	}
 
