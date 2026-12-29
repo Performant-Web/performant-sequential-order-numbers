@@ -164,7 +164,7 @@ class V02BudgetTest extends WP_UnitTestCase {
 		$order             = Storage::create_order( 'processing' );
 		$this->order_ids[] = $order->get_id();
 		// Options are read before the count, as in AssignerTest.
-		foreach ( array( 'prefix', 'min_digits', 'suffix', 'date_format', 'date_separator', 'increment', 'reset' ) as $name ) {
+		foreach ( array( 'prefix', 'min_digits', 'suffix', 'date_format', 'date_separator', 'increment' ) as $name ) {
 			get_option( "perfson_$name" );
 		}
 		$begin = static function () {

@@ -360,7 +360,7 @@ class AssignerTest extends WP_UnitTestCase {
 	 *
 	 * Other test classes leave the cache warm or cold, so #96's count depended on the order of the tests. Here
 	 * the cache is flushed and only WooCommerce's own reads are warmed (they are outside the budget, SPEC §10).
-	 * Our options are not warmed, so a cold read of one of them counts: if the honest count is above 10 (9 plus the one cold read of perfson_reset, a row v0.2 sites do not have), the
+	 * Our options are not warmed, so a cold read of one of them counts: if the honest count is above 9 (a v0.2 site has no reset options), the
 	 * extra query is ours and must be fixed in src/Assign/, not by raising the budget.
 	 *
 	 * @dataProvider storage_modes
@@ -372,7 +372,32 @@ class AssignerTest extends WP_UnitTestCase {
 
 		$ours = $this->numbering_queries( $order, false )['ours'];
 
-		$this->assertLessThanOrEqual( 10, count( $ours ), implode( "\n", $ours ) );
+		$this->assertLessThanOrEqual( 9, count( $ours ), implode( "\n", $ours ) );
+	}
+
+	/**
+	 * SPEC §12 zero-queries, v0.3: with a monthly reset, at most 11 queries on an ordinary order and 12 on the one that resets.
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS storage.
+	 */
+	public function test_query_count_with_a_reset( bool $hpos ) {
+		update_option( 'perfson_date_format', 'Ym' );
+		update_option( 'perfson_date_separator', '-' );
+		update_option( 'perfson_reset', 'monthly' );
+		update_option( 'perfson_counter_period', gmdate( 'Ym' ), false );
+		try {
+			$ordinary = $this->numbering_queries( $this->order( $hpos ) )['ours'];
+			update_option( 'perfson_counter_period', '200001', false );
+			$resetting = $this->numbering_queries( $this->order( $hpos ) )['ours'];
+		} finally {
+			foreach ( array( 'perfson_date_format', 'perfson_date_separator', 'perfson_reset', 'perfson_counter_period' ) as $name ) {
+				delete_option( $name );
+			}
+		}
+
+		$this->assertLessThanOrEqual( 11, count( $ordinary ), implode( "\n", $ordinary ) );
+		$this->assertLessThanOrEqual( 12, count( $resetting ), implode( "\n", $resetting ) );
 	}
 
 	/**

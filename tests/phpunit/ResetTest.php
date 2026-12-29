@@ -204,7 +204,25 @@ class ResetTest extends WP_UnitTestCase {
 		$labels[] = $this->number_at( $hpos, '2027-01-02 10:00' );
 		wp_delete_post( $this->order_ids[0], true );
 		$labels[] = $this->number_at( $hpos, '2027-01-03 10:00' );
+		wc_get_order( $this->order_ids[1] )->delete( false ); // Trash.
+		$labels[] = $this->number_at( $hpos, '2027-01-04 10:00' );
+		wc_get_order( $this->order_ids[2] )->update_status( 'cancelled' );
 		$labels[] = $this->number_at( $hpos, '2027-02-03 10:00' );
+		$labels[] = $this->number_at( $hpos, '2027-02-04 10:00' );
 		$this->assertSame( count( $labels ), count( array_unique( $labels ) ) );
+	}
+
+	/**
+	 * A Start change mid-period changes nothing until the next reset (F15).
+	 *
+	 * @dataProvider storage_modes
+	 * @param bool $hpos True for HPOS.
+	 */
+	public function test_a_start_change_mid_period_applies_at_the_next_reset( bool $hpos ) {
+		update_option( 'perfson_reset_start', 1 );
+		$this->assertSame( 'WEB-202612-1051', $this->number_at( $hpos, '2026-12-10 10:00' ) );
+		update_option( 'perfson_reset_start', 100 );
+		$this->assertSame( 'WEB-202612-1052', $this->number_at( $hpos, '2026-12-20 10:00' ) );
+		$this->assertSame( 'WEB-202701-0100', $this->number_at( $hpos, '2027-01-02 10:00' ) );
 	}
 }

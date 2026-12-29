@@ -73,6 +73,8 @@ final class Assigner {
 	 */
 	public function assign( \WC_Order $order ): string {
 		// Read before the transaction opens, with the prefix: the settings add no query inside it.
+		// One query for any of them that is not cached, so an option a v0.2 site lacks costs none of its own (SPEC §10).
+		wp_prime_option_caches( array( 'perfson_prefix', 'perfson_min_digits', 'perfson_suffix', 'perfson_increment', 'perfson_date_format', 'perfson_date_separator', 'perfson_reset', 'perfson_reset_start' ) );
 		$prefix     = (string) get_option( 'perfson_prefix', '' );
 		$min_digits = (int) get_option( 'perfson_min_digits', 1 );
 		$suffix     = (string) get_option( 'perfson_suffix', '' );
