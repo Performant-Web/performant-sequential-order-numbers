@@ -10,6 +10,7 @@ namespace Performant\SequentialOrderNumbers\Admin;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\SequentialOrderNumbers\Assign\Assigner;
 use Performant\SequentialOrderNumbers\Counter\Counter;
+use Performant\SequentialOrderNumbers\Format\Preview;
 use Performant\SequentialOrderNumbers\Log\EventLog;
 
 /**
@@ -30,22 +31,42 @@ class Status {
 	 * @return array<string, mixed>
 	 */
 	public function read(): array {
-		$last      = ( new Counter() )->last();
-		$increment = (int) get_option( 'perfson_increment', 1 );
-		$engine    = $this->engine();
-		$waiting   = $this->waiting();
-		$gave_up   = $this->gave_up();
+		$last    = ( new Counter() )->last();
+		$next    = $this->next_number( $last );
+		$engine  = $this->engine();
+		$waiting = $this->waiting();
+		$gave_up = $this->gave_up();
 
 		return array(
 			'last_number'    => $last,
-			'next_number'    => $last + $increment,
+			'next_number'    => $next,
 			'engine'         => $engine,
 			'hpos'           => OrderUtil::custom_orders_table_usage_is_enabled(),
 			'waiting'        => count( $waiting ),
 			'waiting_capped' => count( $waiting ) >= self::WAITING_LIMIT,
 			'gave_up'        => $gave_up,
-			'warnings'       => $this->warnings( $engine, $gave_up, $last + $increment ),
+			'warnings'       => $this->warnings( $engine, $gave_up, $next ),
 		);
+	}
+
+	/**
+	 * The number the next order would get, by the counter's own rule (F15); nothing is written.
+	 *
+	 * @param int $last The counter.
+	 * @return int
+	 */
+	private function next_number( int $last ): int {
+		$reset = (string) get_option( 'perfson_reset', 'none' );
+		return Preview::next(
+			array(
+				'increment'   => (int) get_option( 'perfson_increment', 1 ),
+				'reset'       => in_array( $reset, array( 'yearly', 'monthly', 'daily' ), true ) ? $reset : 'none',
+				'reset_start' => (int) get_option( 'perfson_reset_start', 1 ),
+				'period'      => (string) get_option( 'perfson_counter_period', '' ),
+			),
+			$last,
+			time()
+		)['number'];
 	}
 
 	/**

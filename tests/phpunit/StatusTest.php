@@ -250,6 +250,25 @@ class StatusTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * After a period change the next number is the start number; in the same period it is last + increment.
+	 */
+	public function test_next_number_after_a_period_change(): void {
+		update_option( 'perfson_last_number', '1050' );
+		update_option( 'perfson_reset', 'yearly' );
+		update_option( 'perfson_reset_start', 5 );
+		update_option( 'perfson_counter_period', '2001', false );
+		$this->assertSame( 5, ( new Status() )->read()['next_number'] );
+		update_option( 'perfson_counter_period', wp_date( 'Y' ), false );
+		$this->assertSame( 1051, ( new Status() )->read()['next_number'] );
+		update_option( 'perfson_reset', 'none' );
+		update_option( 'perfson_counter_period', '2001', false );
+		$this->assertSame( 1051, ( new Status() )->read()['next_number'] );
+		foreach ( array( 'reset', 'reset_start', 'counter_period' ) as $name ) {
+			delete_option( "perfson_$name" );
+		}
+	}
+
+	/**
 	 * A next number past 15 digits is a red warning; an increment of 1 at the edge is not.
 	 */
 	public function test_too_long_next_number_warns_red(): void {
