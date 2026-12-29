@@ -131,4 +131,24 @@ class CounterTest extends WP_UnitTestCase {
 		$this->assertNull( $result );
 		$this->assertSame( '20', $this->stored() );
 	}
+
+	/**
+	 * The pure reset decision, every branch (SPEC F15).
+	 */
+	public function test_next_decides_each_branch() {
+		$cases = array(
+			'none'              => array( array( 10, 2, 'none', 1, '202612', '202701' ), 12, '202612' ),
+			'later period'      => array( array( 1050, 1, 'monthly', 5, '202612', '202701' ), 5, '202701' ),
+			'nothing stored'    => array( array( 7, 1, 'monthly', 1, '', '202701' ), 1, '202701' ),
+			'same period'       => array( array( 7, 3, 'monthly', 1, '202701', '202701' ), 10, '202701' ),
+			'earlier clock'     => array( array( 7, 1, 'monthly', 1, '202701', '202612' ), 8, '202701' ),
+			'longer stored cut' => array( array( 7, 1, 'yearly', 1, '202701', '2027' ), 8, '202701' ),
+			'yearly later'      => array( array( 7, 1, 'yearly', 1, '202612', '2027' ), 1, '2027' ),
+		);
+		foreach ( $cases as $name => $case ) {
+			$got = Counter::next( ...$case[0] );
+			$this->assertSame( $case[1], $got['number'], $name );
+			$this->assertSame( $case[2], $got['period'], $name );
+		}
+	}
 }

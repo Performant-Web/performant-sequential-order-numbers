@@ -79,7 +79,13 @@ final class Assigner {
 		$increment  = (int) get_option( 'perfson_increment', 1 );
 		$increment  = ( $increment < 1 || $increment > 100 ) ? 1 : $increment;
 		// The date text is made here, before the transaction opens, even if the lock wait crosses midnight (F12).
-		$date = DateStamp::text( (string) get_option( 'perfson_date_format', 'none' ), (string) get_option( 'perfson_date_separator', '' ), (int) ( $this->now )() );
+		$format    = (string) get_option( 'perfson_date_format', 'none' );
+		$separator = (string) get_option( 'perfson_date_separator', '' );
+		$time      = (int) ( $this->now )();
+		$date      = DateStamp::text( $format, $separator, $time );
+		$reset     = (string) get_option( 'perfson_reset', 'none' );
+		$start     = 'none' === $reset ? 1 : max( 1, (int) get_option( 'perfson_reset_start', 1 ) );
+		$period    = DateStamp::period( $reset, $time );
 
 		$started = false;
 		try {
@@ -87,7 +93,7 @@ final class Assigner {
 			if ( ! $started ) {
 				return self::FAILED;
 			}
-			$outcome = $this->write( $order, array( $prefix, $min_digits, $suffix, $date, $increment ), $label, $number );
+			$outcome = $this->write( $order, array( $prefix, $min_digits, $suffix, $date, $increment, $reset, $start, $period, $format, $separator ), $label, $number );
 			if ( self::NUMBERED !== $outcome ) {
 				$this->transaction->rollback();
 				return $outcome;
@@ -110,17 +116,23 @@ final class Assigner {
 	/**
 	 * Steps 3 to 6 of "How a number is given", inside the open transaction.
 	 *
-	 * @param \WC_Order                                              $order  The order.
-	 * @param array{0: string, 1: int, 2: string, 3: string, 4: int} $parts  The prefix, the minimum digits, the suffix, the date text and the increment.
-	 * @param string                                                 $label  Set to the stored label.
-	 * @param int|null                                               $number Set to the number taken.
+	 * @param \WC_Order         $order  The order.
+	 * @param array<int, mixed> $parts  Prefix, minimum digits, suffix, date text, increment, reset, start, current period, date format, separator.
+	 * @param string            $label  Set to the stored label.
+	 * @param int|null          $number Set to the number taken.
 	 * @return string numbered, already or busy.
 	 * @throws \RuntimeException When the number meta was not stored.
 	 */
 	private function write( \WC_Order $order, array $parts, &$label, &$number ): string {
-		$number = $this->counter->take( $parts[4] );
-		if ( null === $number ) {
+		$taken = $this->counter->take_in_period( (int) $parts[4], (string) $parts[5], (int) $parts[6], (string) $parts[7] );
+		if ( null === $taken ) {
 			return self::BUSY;
+		}
+		$number = $taken['number'];
+		if ( '' !== $taken['period'] && Counter::compare( $taken['period'], (string) $parts[7] ) > 0 ) {
+			// The clock is earlier than the stored period: its date is used, so no label repeats (F15).
+			$start_time = DateStamp::period_start( $taken['period'] );
+			$parts[3]   = null === $start_time ? $parts[3] : DateStamp::text( (string) $parts[8], (string) $parts[9], $start_time );
 		}
 		// After take(): only the counter's row lock puts two requests for one order in a line (F2).
 		if ( $this->has_number( $order->get_id() ) ) {

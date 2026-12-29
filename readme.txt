@@ -72,6 +72,7 @@ No. The plugin makes no outside requests and stores no personal data. The log ho
 
 = 0.3.0 =
 * Reset and Start on the settings screen: start the number again every year, month or day, with the reason shown under the field when a setting is refused.
+* The counter now starts again at Start when the first order of a new year, month or day is numbered; if the clock moves back, the stored period and its date are kept so no label repeats.
 
 = 0.1.0 =
 * First release. Numbers are given once, when an order first reaches Processing or Completed, from a counter that parallel checkouts cannot duplicate.

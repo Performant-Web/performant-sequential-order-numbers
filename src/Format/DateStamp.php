@@ -44,4 +44,20 @@ final class DateStamp {
 		);
 		return isset( $formats[ $reset ] ) ? (string) wp_date( $formats[ $reset ], $timestamp ) : '';
 	}
+
+	/**
+	 * The first moment of a stored period (year, month or day), in the site's timezone, for the date text of an
+	 * earlier clock (F15).
+	 *
+	 * @param string $period E.g. 2027, 202701 or 20270105.
+	 * @return int|null Unix timestamp, or null when the text is not a period.
+	 */
+	public static function period_start( string $period ): ?int {
+		if ( ! preg_match( '/^(\d{4})(\d{2})?(\d{2})?$/', $period, $m ) ) {
+			return null;
+		}
+		$date = sprintf( '%04d-%02d-%02d 00:00:00', (int) $m[1], isset( $m[2] ) ? max( 1, (int) $m[2] ) : 1, isset( $m[3] ) ? max( 1, (int) $m[3] ) : 1 );
+		$time = date_create_immutable( $date, wp_timezone() );
+		return $time ? $time->getTimestamp() : null;
+	}
 }
