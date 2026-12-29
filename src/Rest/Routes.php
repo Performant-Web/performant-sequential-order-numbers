@@ -24,7 +24,7 @@ final class Routes {
 
 	private const NAMESPACE = 'performant-sequential-order-numbers/v1';
 
-	private const SETTING_OPTIONS = array( 'perfson_prefix', 'perfson_min_digits', 'perfson_suffix', 'perfson_date_format', 'perfson_date_separator', 'perfson_increment', 'perfson_reset', 'perfson_reset_start', 'perfson_keep_data' );
+	private const SETTING_OPTIONS = array( 'perfson_prefix', 'perfson_min_digits', 'perfson_suffix', 'perfson_date_format', 'perfson_date_separator', 'perfson_increment', 'perfson_reset', 'perfson_reset_start', 'perfson_keep_data', 'perfson_counter_period' );
 
 	/**
 	 * Hook the routes.
@@ -250,6 +250,9 @@ final class Routes {
 			'date_format'    => (string) get_option( 'perfson_date_format', 'none' ),
 			'date_separator' => (string) get_option( 'perfson_date_separator', '' ),
 			'increment'      => $increment,
+			'reset'          => self::saved_reset(),
+			'reset_start'    => max( 1, (int) get_option( 'perfson_reset_start', 1 ) ),
+			'period'         => (string) get_option( 'perfson_counter_period', '' ),
 		);
 	}
 
