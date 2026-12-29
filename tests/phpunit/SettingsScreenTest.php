@@ -132,11 +132,10 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		SettingsScreen::render(); // Warm the caches: the budget is for a normal visit, not the first read.
 		ob_end_clean();
 		$before = get_num_queries();
-		$start  = microtime( true );
 		ob_start();
 		SettingsScreen::render();
 		ob_end_clean();
+		// Query count only: a wall-clock limit flakes on a busy runner (QUALITY §8.1). The 300 ms budget is checked on the nightly large fixture.
 		$this->assertLessThanOrEqual( 10, get_num_queries() - $before );
-		$this->assertLessThan( 0.3, microtime( true ) - $start );
 	}
 }
