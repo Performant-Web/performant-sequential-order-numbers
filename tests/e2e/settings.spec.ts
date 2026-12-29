@@ -135,7 +135,8 @@ test.describe( 'Settings screen', () => {
 		await page.getByLabel( 'Date' ).selectOption( { label: 'YYYYMM' } );
 		await page.getByLabel( 'Separator' ).selectOption( { label: '-' } );
 		await page.getByLabel( 'Reset' ).selectOption( 'monthly' );
-		await page.getByLabel( 'Start', { exact: true } ).fill( '1' );
+		// Not the default 1: a Start field that is never saved would still pass with the default.
+		await page.getByLabel( 'Start', { exact: true } ).fill( '5' );
 		await page.getByRole( 'button', { name: 'Save' } ).click();
 		await expect( screen.getByText( 'Settings saved.' ) ).toBeVisible();
 
@@ -143,6 +144,7 @@ test.describe( 'Settings screen', () => {
 		await expect( page.getByLabel( 'Date' ) ).toHaveValue( 'Ym' );
 		await expect( page.getByLabel( 'Separator' ) ).toHaveValue( '-' );
 		await expect( page.getByLabel( 'Reset' ) ).toHaveValue( 'monthly' );
+		await expect( page.getByLabel( 'Start', { exact: true } ) ).toHaveValue( '5' );
 
 		const before = await requestUtils.rest< Record< string, unknown > >( { path: ROUTE } );
 		await page.getByLabel( 'Reset' ).selectOption( 'daily' );
