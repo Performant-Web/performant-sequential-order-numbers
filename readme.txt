@@ -1,4 +1,5 @@
 === Performant Sequential Order Numbers ===
+Contributors: performantweb
 Tags: sequential order number, order number, woocommerce, custom order number, invoice number
 Requires at least: 6.8
 Tested up to: 7.2
