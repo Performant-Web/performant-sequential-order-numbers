@@ -67,6 +67,28 @@ class CounterTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * At a period change the counter plus the increment is still checked against 15 digits (SPEC F13): nothing changes.
+	 */
+	public function test_a_period_change_at_15_digits_is_refused() {
+		$this->set_counter( '999999999999999' );
+		update_option( 'perfson_counter_period', '202612', false );
+		update_option( 'perfson_reset', 'monthly' );
+		$transaction = new Transaction();
+		$transaction->begin();
+		try {
+			( new Counter() )->take_in_period( 1, (int) strtotime( '2027-01-15 12:00:00 UTC' ) );
+			$this->fail( 'The 15-digit refusal was expected.' );
+		} catch ( TooLongException $e ) {
+			$this->assertSame( '999999999999999', $this->stored() );
+			$this->assertSame( '202612', get_option( 'perfson_counter_period' ) );
+		} finally {
+			$transaction->rollback();
+			delete_option( 'perfson_counter_period' );
+			delete_option( 'perfson_reset' );
+		}
+	}
+
 	public function test_take_refuses_an_increment_outside_1_to_100() {
 		foreach ( array( 0, 101 ) as $bad ) {
 			try {

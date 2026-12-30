@@ -204,6 +204,15 @@ class RoutesTest extends WP_UnitTestCase {
 		$this->assertSame( '', get_option( 'perfson_prefix' ) );
 	}
 
+	public function test_a_lower_next_number_is_refused_with_a_reset_on() {
+		update_option( 'perfson_last_number', '1050', false );
+		update_option( 'perfson_reset', 'monthly', false );
+		$response = $this->request( 'POST', array( 'next_number' => 1040 ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfson_next_number_too_low', $response->as_error()->get_error_code() );
+		$this->assertSame( 1050, $this->counter() );
+	}
+
 	public function test_next_number_raises_only() {
 		update_option( 'perfson_last_number', '1050', false );
 		$this->assertSame( 200, $this->request( 'POST', array( 'next_number' => 1051 ) )->get_status() );
