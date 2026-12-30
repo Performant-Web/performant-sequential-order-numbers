@@ -147,12 +147,6 @@ class PreviewTest extends WP_UnitTestCase {
 			update_option( 'perfson_last_number', '1050' );
 			update_option( 'perfson_counter_period', '202612', false );
 		}
-		delete_option( 'perfson_last_number' );
-		delete_option( 'perfson_counter_period' );
-		foreach ( array( 'prefix', 'min_digits', 'date_format', 'date_separator', 'reset', 'reset_start', 'suffix' ) as $name ) {
-			delete_option( "perfson_$name" );
-		}
-		Storage::restore();
 	}
 
 	public function test_an_earlier_clock_uses_the_stored_period_date() {
@@ -196,9 +190,18 @@ class PreviewTest extends WP_UnitTestCase {
 		$sql = implode( "\n", $log );
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertLessThanOrEqual( 10, $used, "The settings GET made $used queries:\n$sql" );
-		delete_option( 'perfson_counter_period' );
-		delete_option( 'perfson_reset' );
-		delete_option( 'perfson_reset_start' );
+	}
+
+	/**
+	 * Removes the options and the user the tests above set. It runs after a failed assertion too, so one
+	 * failure cannot leave an option behind for the next test.
+	 */
+	public function tear_down() {
+		foreach ( array( 'last_number', 'counter_period', 'prefix', 'min_digits', 'date_format', 'date_separator', 'reset', 'reset_start', 'suffix' ) as $name ) {
+			delete_option( "perfson_$name" );
+		}
+		Storage::restore();
 		wp_set_current_user( 0 );
+		parent::tear_down();
 	}
 }
