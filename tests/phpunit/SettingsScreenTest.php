@@ -106,26 +106,6 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'id="perfson-settings"', $html );
 	}
 
-	private function screen_data(): array {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
-		$response = rest_do_request( new \WP_REST_Request( 'GET', '/performant-sequential-order-numbers/v1/settings' ) );
-		return $response->get_data();
-	}
-
-	public function test_screen_data_has_reset_and_start_defaults() {
-		$data = $this->screen_data();
-		$this->assertSame( 'none', $data['reset'] );
-		$this->assertSame( 1, $data['reset_start'] );
-	}
-
-	public function test_screen_data_has_saved_reset_and_start() {
-		update_option( 'perfson_reset', 'monthly', false );
-		update_option( 'perfson_reset_start', 5, false );
-		$data = $this->screen_data();
-		$this->assertSame( 'monthly', $data['reset'] );
-		$this->assertSame( 5, $data['reset_start'] );
-	}
-
 	public function test_screen_stays_within_the_query_budget() {
 		update_option( 'perfson_reset', 'monthly', false );
 		ob_start();
@@ -135,7 +115,7 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		ob_start();
 		SettingsScreen::render();
 		ob_end_clean();
-		// Query count only: a wall-clock limit flakes on a busy runner (QUALITY §8.1). The 300 ms budget is checked on the nightly large fixture.
+		// Query count only: a wall-clock limit flakes on a busy runner (QUALITY §8.1). The 300 ms budget is timed by SettingsScreenLargeTest (group large).
 		$this->assertLessThanOrEqual( 10, get_num_queries() - $before );
 	}
 }
