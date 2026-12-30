@@ -217,8 +217,12 @@ check_eslint() {
 
 # check_phpunit NAME LOG ENV [FILTER] [OPTIONS]
 check_phpunit() {
-	local name=$1 log=$2 env=$3 filter=${4:-} options=${5:-} cmd counts first where
-	cmd="$env vendor/bin/phpunit --colors=never $options"
+	local name=$1 log=$2 env=$3 filter=${4:-} options=${5:-} cmd counts first where group_opt
+	# The large group times the settings screen (SPEC §10); only its own step runs it. Excluded here, not in
+	# phpunit.xml.dist, so the explicit --group large step is never filtered out by the config.
+	group_opt="--exclude-group large"
+	if [[ "$options" == *--group* ]]; then group_opt=""; fi
+	cmd="$env vendor/bin/phpunit --colors=never $group_opt $options"
 	[ -n "$filter" ] && cmd="$cmd --filter '$filter'"
 	step phpunit "$log" "$cmd"
 	counts="$(grep -E '^(OK \(|Tests: |No tests executed)' "$LOGS/$log" | tail -n1 || true)"
@@ -484,6 +488,7 @@ main() {
 		check_eslint assets/js/
 		check_phpunit "PHPUnit" phpunit.log ""
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
+		check_phpunit "PHPUnit large" phpunit-large.log "" "" "--group large"
 		check_budget
 		check_plugin_check
 		if [ "$MODE" = gate ]; then check_e2e_changed; else check_e2e; fi
