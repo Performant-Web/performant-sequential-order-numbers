@@ -73,10 +73,11 @@ class CounterTest extends WP_UnitTestCase {
 	public function test_a_period_change_at_15_digits_is_refused() {
 		$this->set_counter( '999999999999999' );
 		update_option( 'perfson_counter_period', '202612', false );
+		update_option( 'perfson_reset', 'monthly' );
 		$transaction = new Transaction();
 		$transaction->begin();
 		try {
-			( new Counter() )->take_in_period( 1, 'monthly', 1, '202701' );
+			( new Counter() )->take_in_period( 1, (int) strtotime( '2027-01-15 12:00:00 UTC' ) );
 			$this->fail( 'The 15-digit refusal was expected.' );
 		} catch ( TooLongException $e ) {
 			$this->assertSame( '999999999999999', $this->stored() );
@@ -84,6 +85,7 @@ class CounterTest extends WP_UnitTestCase {
 		} finally {
 			$transaction->rollback();
 			delete_option( 'perfson_counter_period' );
+			delete_option( 'perfson_reset' );
 		}
 	}
 

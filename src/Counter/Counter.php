@@ -7,6 +7,8 @@
 
 namespace Performant\SequentialOrderNumbers\Counter;
 
+use Performant\SequentialOrderNumbers\Format\DateStamp;
+
 /**
  * Takes the next number atomically and raises the counter only upward (SPEC §9, F6).
  *
@@ -16,6 +18,8 @@ final class Counter {
 
 	const OPTION        = 'perfson_last_number';
 	const PERIOD_OPTION = 'perfson_counter_period';
+	const RESET_OPTION  = 'perfson_reset';
+	const START_OPTION  = 'perfson_reset_start';
 	const MAX           = 999999999999999;
 
 	/**
@@ -28,6 +32,21 @@ final class Counter {
 	 * @throws \RuntimeException When the counter row is missing or the database fails.
 	 */
 	public function take( int $increment = 1 ): ?int {
+		$taken = $this->take_with_reset( $increment );
+		return null === $taken ? null : $taken['number'];
+	}
+
+	/**
+	 * Takes the next number and, in the same SELECT under the row lock, reads the reset settings. A site with no
+	 * reset options stored (v0.2) then pays no query of its own for them (SPEC §10, F15).
+	 *
+	 * @param int $increment How much the counter goes up, 1 to 100.
+	 * @return array{number: int, reset: string, start: int}|null Null when the lock wait limit passed.
+	 * @throws \InvalidArgumentException When the increment is outside 1 to 100.
+	 * @throws TooLongException When the counter plus the increment is longer than 15 digits.
+	 * @throws \RuntimeException When the counter row is missing or the database fails.
+	 */
+	private function take_with_reset( int $increment ): ?array {
 		global $wpdb;
 		if ( $increment < 1 || $increment > 100 ) {
 			throw new \InvalidArgumentException( 'The increment must be from 1 to 100.' );
@@ -37,7 +56,7 @@ final class Counter {
 		try {
 			$changed = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET option_value = CAST(option_value AS UNSIGNED) + %d WHERE option_name = %s AND CAST(option_value AS UNSIGNED) + %d <= %d', $wpdb->options, $increment, self::OPTION, $increment, self::MAX ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$error   = $wpdb->last_error;
-			$value   = ( false === $changed || 0 === $changed ) ? null : $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$rows    = ( false === $changed || 0 === $changed ) ? array() : $wpdb->get_results( $wpdb->prepare( 'SELECT option_name, option_value FROM %i WHERE option_name IN (%s, %s, %s)', $wpdb->options, self::OPTION, self::RESET_OPTION, self::START_OPTION ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		} finally {
 			$wpdb->suppress_errors( $suppress );
 		}
@@ -49,16 +68,21 @@ final class Counter {
 			}
 			throw new \RuntimeException( 'Could not take the next order number: ' . esc_html( $error ) );
 		}
-		if ( 0 === $changed ) {
-			// Not changed: either the number would be too long, or there is no row at all.
-			if ( null !== $this->stored() ) {
-				throw new TooLongException( 'The next order number is too long.' );
-			}
+		if ( 0 === $changed && null !== $this->stored() ) {
+			// Not changed but the row is there: the number would be too long.
+			throw new TooLongException( 'The next order number is too long.' );
 		}
-		if ( 0 === $changed || null === $value ) {
+		$values = array_column( is_array( $rows ) ? $rows : array(), 'option_value', 'option_name' );
+		if ( 0 === $changed || ! isset( $values[ self::OPTION ] ) ) {
 			throw new \RuntimeException( 'The order number counter is missing.' );
 		}
-		return (int) $value;
+		$reset = isset( $values[ self::RESET_OPTION ] ) ? maybe_unserialize( $values[ self::RESET_OPTION ] ) : 'none';
+		$start = isset( $values[ self::START_OPTION ] ) ? maybe_unserialize( $values[ self::START_OPTION ] ) : 1;
+		return array(
+			'number' => (int) $values[ self::OPTION ],
+			'reset'  => is_string( $reset ) ? $reset : 'none',
+			'start'  => min( max( 1, is_numeric( $start ) ? (int) $start : 1 ), self::MAX ),
+		);
 	}
 
 	/**
@@ -105,37 +129,39 @@ final class Counter {
 	}
 
 	/**
-	 * Takes the next number and settles the period, in the open transaction, under the counter's row lock.
+	 * Takes the next number and settles the period, in the open transaction, under the counter's row lock. The reset
+	 * and its start are read with the counter (SPEC §9 v0.3); the period only when a reset is on (F15).
 	 *
-	 * @param int    $increment      How much the counter goes up, 1 to 100.
-	 * @param string $reset          none, yearly, monthly or daily.
-	 * @param int    $start          The start number.
-	 * @param string $current_period The period of the clock, made by the caller.
-	 * @return array{number: int, period: string}|null Null when the lock wait limit passed. The period is empty with reset none.
+	 * @param int $increment How much the counter goes up, 1 to 100.
+	 * @param int $time      The clock, read by the caller before the transaction opened (F12).
+	 * @return array{number: int, period: string, current: string}|null Null when the lock wait limit passed. The
+	 *         periods are empty with reset none; current is the clock's period.
 	 * @throws \InvalidArgumentException When the increment is outside 1 to 100.
 	 * @throws TooLongException When the number would be longer than 15 digits.
 	 * @throws \RuntimeException When the counter row is missing or the database fails.
 	 */
-	public function take_in_period( int $increment, string $reset, int $start, string $current_period ): ?array {
-		$taken = $this->take( $increment );
+	public function take_in_period( int $increment, int $time ): ?array {
+		$taken = $this->take_with_reset( $increment );
 		if ( null === $taken ) {
 			return null;
 		}
-		if ( 'none' === $reset || '' === $current_period ) {
+		$current = DateStamp::period( $taken['reset'], $time );
+		if ( 'none' === $taken['reset'] || '' === $current ) {
 			return array(
-				'number' => $taken,
-				'period' => '',
+				'number'  => $taken['number'],
+				'period'  => '',
+				'current' => '',
 			);
 		}
 		$stored   = $this->stored_period();
-		$decision = self::next( $taken - $increment, $increment, $reset, min( max( 1, $start ), self::MAX ), $stored, $current_period );
-		if ( $decision['number'] !== $taken ) {
+		$decision = self::next( $taken['number'] - $increment, $increment, $taken['reset'], $taken['start'], $stored, $current );
+		if ( $decision['number'] !== $taken['number'] ) {
 			$this->set_counter( $decision['number'] );
 		}
 		if ( $decision['period'] !== $stored ) {
 			$this->write_period( $decision['period'] );
 		}
-		return $decision;
+		return $decision + array( 'current' => $current );
 	}
 
 	/**
@@ -172,10 +198,18 @@ final class Counter {
 	 */
 	private function write_period( string $period ): void {
 		global $wpdb;
-		$done = $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (option_name, option_value, autoload) VALUES (%s, %s, %s) ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)', $wpdb->options, self::PERIOD_OPTION, $period, 'no' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$done = $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (option_name, option_value, autoload) VALUES (%s, %s, %s) ON DUPLICATE KEY UPDATE option_value = VALUES(option_value), autoload = VALUES(autoload)', $wpdb->options, self::PERIOD_OPTION, $period, 'no' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		wp_cache_delete( self::PERIOD_OPTION, 'options' );
-		wp_cache_delete( 'notoptions', 'options' );
-		wp_cache_delete( 'alloptions', 'options' );
+		// Only our own key leaves the caches: dropping notoptions or alloptions whole costs other reads a query (SPEC §10).
+		$missing = wp_cache_get( 'notoptions', 'options' );
+		if ( is_array( $missing ) && isset( $missing[ self::PERIOD_OPTION ] ) ) {
+			unset( $missing[ self::PERIOD_OPTION ] );
+			wp_cache_set( 'notoptions', $missing, 'options' );
+		}
+		$all = wp_cache_get( 'alloptions', 'options' );
+		if ( is_array( $all ) && array_key_exists( self::PERIOD_OPTION, $all ) ) {
+			wp_cache_delete( 'alloptions', 'options' );
+		}
 		if ( false === $done ) {
 			throw new \RuntimeException( 'Could not store the order number period.' );
 		}
